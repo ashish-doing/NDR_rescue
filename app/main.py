@@ -1,0 +1,214 @@
+"""The web app: eval hooks, customer chat, ops console and the background worker."""
+import asyncio
+import logging
+import secrets
+import statistics
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from pydantic import BaseModel
+from sqlalchemy import func, select
+
+from app import config, service
+from app.db import conversations, engine, events, writes
+from app.tms import TMSError, TMSUnavailable
+
+log = logging.getLogger("ndr")
+STATIC = Path(__file__).parent / "static"
+
+
+async def worker():
+    while True:
+        try:
+            busy = await service.tick()
+        except Exception as e:                 # keep the worker alive; no PII in logs
+            log.error("worker failed: %s", type(e).__name__)
+            busy = True
+        if not busy:                           # sleep fully so the database can sleep too
+            service.work.clear()
+            await service.work.wait()
+        await asyncio.sleep(60)
+
+
+async def poller():
+    seen = set()
+    while True:
+        try:
+            count = 0
+            async for ndr in service.client_for(config.TMS_API_KEY).open_ndrs():
+                with engine.begin() as db:
+                    known = db.execute(select(conversations.c.id).where(conversations.c.awb == ndr["awb"])).first()
+                if not known and ndr["awb"] not in seen:
+                    seen.add(ndr["awb"])
+                    await service.start(ndr["awb"], config.TMS_API_KEY)
+                    count += 1
+                if count >= 10:                # pilot cap, so we never blast 2,000 people
+                    break
+        except Exception as e:
+            log.error("poll failed: %s", type(e).__name__)
+        await asyncio.sleep(300)
+
+
+@asynccontextmanager
+async def lifespan(_):
+    tasks = [asyncio.create_task(worker())]
+    if config.POLL and config.TMS_API_KEY:
+        tasks.append(asyncio.create_task(poller()))
+    yield
+    for t in tasks:
+        t.cancel()
+
+
+app = FastAPI(title="NDR Rescue", lifespan=lifespan)
+
+
+@app.exception_handler(TMSError)
+async def tms_error(_, e):
+    return JSONResponse({"detail": f"TMS error {e.status}"}, status_code=502)
+
+
+@app.exception_handler(TMSUnavailable)
+async def tms_down(_, e):
+    return JSONResponse({"detail": "TMS unavailable"}, status_code=503)
+
+
+class Start(BaseModel):
+    awb: str
+    tms_api_key: str
+
+
+class Message(BaseModel):
+    text: str
+
+
+def wrap(texts):
+    return [{"text": t} for t in texts]
+
+
+def hooks_on():
+    if not config.EVAL_HOOKS:
+        raise HTTPException(404)
+
+
+@app.post("/api/eval/conversations", dependencies=[Depends(hooks_on)])
+async def eval_start(body: Start):
+    conv_id, messages = await service.start(body.awb, body.tms_api_key)
+    return {"conversation_id": conv_id, "messages": wrap(messages)}
+
+
+@app.post("/api/eval/conversations/{conv_id}/messages", dependencies=[Depends(hooks_on)])
+async def eval_message(conv_id: str, body: Message):
+    replies = await service.receive(conv_id, body.text)
+    if replies is None:
+        raise HTTPException(404)
+    return {"messages": wrap(replies)}
+
+
+# ---- customer chat: the long random conversation id is the access token ----
+def timeline(conv_id, kinds=None):
+    query = select(events).where(events.c.conversation_id == conv_id).order_by(events.c.id)
+    if kinds:
+        query = query.where(events.c.kind.in_(kinds))
+    with engine.begin() as db:
+        return [dict(r) for r in db.execute(query).mappings()]
+
+
+@app.get("/chat/{conv_id}")
+def chat_page(conv_id: str):
+    return FileResponse(STATIC / "chat.html")
+
+
+@app.get("/api/chat/{conv_id}")
+def chat_history(conv_id: str):
+    return timeline(conv_id, ["bot", "customer", "ops"])
+
+
+@app.post("/api/chat/{conv_id}")
+async def chat_send(conv_id: str, body: Message):
+    if await service.receive(conv_id, body.text[:1000]) is None:
+        raise HTTPException(404)
+    return {"ok": True}
+
+
+# ---- ops console: password protected ----
+basic = HTTPBasic()
+
+
+def ops(c: HTTPBasicCredentials = Depends(basic)):
+    ok = config.OPS_PASS and secrets.compare_digest(c.username.encode(), config.OPS_USER.encode()) \
+        and secrets.compare_digest(c.password.encode(), config.OPS_PASS.encode())
+    if not ok:
+        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+
+
+@app.get("/", dependencies=[Depends(ops)])
+def console_page():
+    return FileResponse(STATIC / "console.html")
+
+
+@app.get("/api/ops/conversations", dependencies=[Depends(ops)])
+def list_conversations(state: str = "", reason: str = ""):
+    c = conversations.c
+    query = select(c.id, c.awb, c.state, c.reason, c.language, c.created_at).order_by(c.created_at.desc()).limit(200)
+    if state:
+        query = query.where(c.state == state)
+    if reason:
+        query = query.where(c.reason == reason)
+    with engine.begin() as db:
+        return [dict(r) for r in db.execute(query).mappings()]
+
+
+@app.get("/api/ops/conversations/{conv_id}", dependencies=[Depends(ops)])
+def one_conversation(conv_id: str):
+    return timeline(conv_id)
+
+
+@app.post("/api/ops/start/{awb}", dependencies=[Depends(ops)])
+async def ops_start(awb: str):
+    conv_id, _ = await service.start(awb, config.TMS_API_KEY)
+    return {"conversation_id": conv_id}
+
+
+@app.post("/api/ops/conversations/{conv_id}/takeover", dependencies=[Depends(ops)])
+async def takeover(conv_id: str):
+    async with service.locks[conv_id]:
+        conv = service.load(conv_id)
+        if not conv or conv["state"] == "opted_out":
+            raise HTTPException(409, "cannot take over")
+        conv["state"] = "human"
+        service.save(conv)
+    service.log(conv_id, "system", "Ops took over")
+    return {"ok": True}
+
+
+@app.post("/api/ops/conversations/{conv_id}/messages", dependencies=[Depends(ops)])
+def ops_message(conv_id: str, body: Message):
+    conv = service.load(conv_id)
+    if not conv or conv["state"] != "human":
+        raise HTTPException(409, "take over first; opted-out customers cannot be messaged")
+    service.log(conv_id, "ops", body.text)
+    return {"ok": True}
+
+
+@app.get("/api/ops/metrics", dependencies=[Depends(ops)])
+def metrics():
+    with engine.begin() as db:
+        contacted = db.execute(select(func.count(func.distinct(events.c.conversation_id)))
+                               .where(events.c.kind == "bot")).scalar()
+        done = db.execute(select(conversations.c.created_at, conversations.c.resolved_at)
+                          .where(conversations.c.resolved_at.is_not(None))).all()
+        rescued = db.execute(select(func.count(func.distinct(writes.c.conversation_id)))
+                             .where(writes.c.status == "done",
+                                    writes.c.action.in_(["reattempt", "address", "prepaid"]))).scalar()
+    minutes = [(end - start).total_seconds() / 60 for start, end in done]
+    return {"contacted": contacted, "resolved": len(done), "rescued": rescued,
+            "rescued_pct": round(100 * rescued / contacted, 1) if contacted else 0,
+            "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None}
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}

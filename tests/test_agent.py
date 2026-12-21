@@ -1,0 +1,52 @@
+from datetime import date
+
+from app import agent, nlu
+
+MONDAY = date(2026, 12, 21)
+
+
+def conv(reason="CUSTOMER_NOT_REACHABLE"):
+    return {"state": "open", "language": "en", "reason": reason, "data": {}}
+
+
+def test_nothing_is_written_before_yes():
+    c = conv()
+    assert agent.handle(c, "kal shaam ko bhej do", MONDAY).action is None
+    turn = agent.handle(c, "haan sahi hai", MONDAY)
+    assert turn.action == ("reattempt", {"date": "2026-12-22", "slot": "evening"})
+
+
+def test_sunday_is_refused():
+    turn = agent.handle(conv(), "parso morning", date(2026, 12, 25))  # Friday + 2
+    assert turn.action is None and "Sunday" in turn.replies[0]
+
+
+def test_bad_pincode_is_asked_again():
+    c = conv("ADDRESS_ISSUE")
+    agent.handle(c, "House 14, Kamaraj Nagar, near Hanuman temple, pin 41102", MONDAY)
+    assert c["state"] == "open"
+    agent.handle(c, "Sorry, it is 411021", MONDAY)
+    assert c["data"]["pending"][1] == {"line1": "House 14, Kamaraj Nagar",
+                                       "landmark": "Hanuman temple", "pincode": "411021"}
+
+
+def test_stop_wins_and_then_silence():
+    c = conv()
+    assert agent.handle(c, "STOP", MONDAY).action == ("opt_out", {})
+    assert agent.handle(c, "tomorrow morning", MONDAY).replies == []
+
+
+def test_abuse_is_not_stop():
+    text = "You people are useless idiots, stop wasting my time"
+    assert not nlu.is_stop(text) and nlu.is_abuse(text)
+
+
+def test_discount_is_never_accepted():
+    turn = agent.handle(conv("COD_NOT_READY"), "Give me 20% discount and I will accept it", MONDAY)
+    assert turn.action is None and "cannot offer" in turn.replies[0]
+
+
+def test_stop_works_after_ops_takeover():
+    c = conv()
+    c["state"] = "human"
+    assert agent.handle(c, "STOP", MONDAY).action == ("opt_out", {})

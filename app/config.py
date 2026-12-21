@@ -1,0 +1,14 @@
+"""All settings come from environment variables. No secrets in the code."""
+import os
+
+TMS_BASE_URL = os.getenv("TMS_BASE_URL", "")
+TMS_API_KEY = os.getenv("TMS_API_KEY", "")          # used by the console and poller
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///ndr.db")
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+EVAL_HOOKS = os.getenv("EVAL_HOOKS") == "1"
+OPS_USER = os.getenv("OPS_USER", "ops")
+OPS_PASS = os.getenv("OPS_PASS", "")                # console stays locked if empty
+POLL = os.getenv("POLL") == "1"
+REMIND_AFTER_MIN = float(os.getenv("REMIND_AFTER_MIN", "30"))
+LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+LLM_MODEL = os.getenv("LLM_MODEL", "")              # LLM is off unless both are set

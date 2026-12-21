@@ -1,0 +1,52 @@
+"""Every word a customer sees is in this file. The model never writes to customers,
+so it cannot promise a refund or a discount."""
+
+T = {
+ "open_CUSTOMER_NOT_REACHABLE": {
+  "en": "Hi! We could not reach you to deliver your {brand} order. Which day (today to 3 days ahead, no Sunday) and time (morning, afternoon, evening) suits you? Reply STOP to opt out.",
+  "hinglish": "Namaste! Aapka {brand} order deliver karne ke liye hum aap tak pahunch nahi paaye. Kaunsa din aur time (subah, dopahar, shaam) theek rahega? Band karne ke liye STOP likhein.",
+  "hi": "नमस्ते! हम आपका {brand} ऑर्डर पहुँचाने के लिए आपसे संपर्क नहीं कर पाए। कौन सा दिन और समय (सुबह, दोपहर, शाम) ठीक रहेगा? बंद करने के लिए STOP लिखें।",
+  "ta": "வணக்கம்! உங்கள் {brand} ஆர்டரை வழங்க உங்களைத் தொடர்புகொள்ள முடியவில்லை. எந்த நாள், எந்த நேரம் (காலை, மதியம், மாலை) வசதி? நிறுத்த STOP அனுப்புங்கள்."},
+ "open_ADDRESS_ISSUE": {
+  "en": "Hi! Your {brand} order could not be delivered due to an address problem. Please send the house number, a landmark and the pincode. Reply STOP to opt out.",
+  "hinglish": "Namaste! Address ki dikkat se aapka {brand} order deliver nahi hua. Ghar number, landmark aur pincode bhejiye. Band karne ke liye STOP likhein.",
+  "hi": "नमस्ते! पते की दिक्कत से आपका {brand} ऑर्डर नहीं पहुँचा। घर नंबर, लैंडमार्क और पिनकोड भेजें। बंद करने के लिए STOP लिखें।",
+  "ta": "வணக்கம்! முகவரி சிக்கலால் உங்கள் {brand} ஆர்டர் வழங்கப்படவில்லை. வீட்டு எண், அடையாள இடம், பின்கோடு அனுப்புங்கள். நிறுத்த STOP அனுப்புங்கள்."},
+ "open_FUTURE_DELIVERY_REQUESTED": {
+  "en": "Hi! You asked us to deliver your {brand} order later. Which day and time (morning, afternoon, evening) works? Reply STOP to opt out.",
+  "hinglish": "Namaste! Aapne {brand} order baad mein maanga tha. Kaunsa din aur time theek rahega? Band karne ke liye STOP likhein.",
+  "hi": "नमस्ते! आपने {brand} ऑर्डर बाद में मँगाया था। कौन सा दिन और समय ठीक रहेगा? बंद करने के लिए STOP लिखें।",
+  "ta": "வணக்கம்! {brand} ஆர்டரைப் பிறகு வழங்கச் சொன்னீர்கள். எந்த நாள், நேரம் வசதி? நிறுத்த STOP அனுப்புங்கள்."},
+ "open_COD_NOT_READY": {
+  "en": "Hi! Cash was not ready for your {brand} order. You can pay online, or pick a new delivery day and time. Reply STOP to opt out.",
+  "hinglish": "Namaste! {brand} order ke liye cash ready nahi tha. Online pay kar sakte hain, ya naya din aur time batayein. Band karne ke liye STOP likhein.",
+  "hi": "नमस्ते! {brand} ऑर्डर के लिए नकद तैयार नहीं था। ऑनलाइन भुगतान करें, या नया दिन और समय बताएँ। बंद करने के लिए STOP लिखें।",
+  "ta": "வணக்கம்! {brand} ஆர்டருக்குப் பணம் தயாராக இல்லை. ஆன்லைனில் செலுத்தலாம், அல்லது புதிய நாள், நேரம் சொல்லுங்கள். நிறுத்த STOP அனுப்புங்கள்."},
+ "open_CUSTOMER_REFUSED": {
+  "en": "Hi! Your {brand} order was not accepted. Do you still want it? Tell us a day and time, or say you want to return it. Reply STOP to opt out.",
+  "hinglish": "Namaste! Aapka {brand} order accept nahi hua. Chahiye to din aur time batayein, ya return ke liye bolein. Band karne ke liye STOP likhein.",
+  "hi": "नमस्ते! आपका {brand} ऑर्डर स्वीकार नहीं हुआ। चाहिए तो दिन और समय बताएँ, या वापसी के लिए कहें। बंद करने के लिए STOP लिखें।",
+  "ta": "வணக்கம்! உங்கள் {brand} ஆர்டர் ஏற்கப்படவில்லை. வேண்டுமானால் நாள், நேரம் சொல்லுங்கள், அல்லது திருப்பி அனுப்பச் சொல்லுங்கள். நிறுத்த STOP அனுப்புங்கள்."},
+ "ask_day": {"en": "Which day? Today to 3 days ahead, no Sunday.", "hinglish": "Kaunsa din? Aaj se 3 din tak, Sunday nahi.", "hi": "कौन सा दिन? आज से 3 दिन तक, रविवार नहीं।", "ta": "எந்த நாள்? இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு இல்லை."},
+ "ask_slot": {"en": "Which time: morning, afternoon or evening?", "hinglish": "Kaunsa time: subah, dopahar ya shaam?", "hi": "कौन सा समय: सुबह, दोपहर या शाम?", "ta": "எந்த நேரம்: காலை, மதியம் அல்லது மாலை?"},
+ "ask_address": {"en": "Please send the house number, a landmark and the pincode.", "hinglish": "Ghar number, landmark aur pincode bhejiye.", "hi": "घर नंबर, लैंडमार्क और पिनकोड भेजें।", "ta": "வீட்டு எண், அடையாள இடம், பின்கோடு அனுப்புங்கள்."},
+ "bad_pincode": {"en": "We cannot use pincode {pincode}. Please send the correct 6-digit pincode.", "hinglish": "Pincode {pincode} nahi chalega. Sahi 6 digit ka pincode bhejiye.", "hi": "पिनकोड {pincode} सही नहीं है। सही 6 अंकों का पिनकोड भेजें।", "ta": "பின்கோடு {pincode} சரியில்லை. சரியான 6 இலக்கப் பின்கோடு அனுப்புங்கள்."},
+ "confirm_reattempt": {"en": "Please confirm: deliver on {date}, {slot}. Yes or no?", "hinglish": "Confirm karein: delivery {date}, {slot}. Haan ya nahi?", "hi": "पुष्टि करें: डिलीवरी {date}, {slot}। हाँ या नहीं?", "ta": "உறுதிசெய்யுங்கள்: {date}, {slot} அன்று டெலிவரி. ஆம் அல்லது இல்லை?"},
+ "confirm_address": {"en": "Please confirm the address: {line1}, near {landmark}, {pincode}. Yes or no?", "hinglish": "Address confirm karein: {line1}, {landmark} ke paas, {pincode}. Haan ya nahi?", "hi": "पता पक्का करें: {line1}, {landmark} के पास, {pincode}। हाँ या नहीं?", "ta": "முகவரியை உறுதிசெய்யுங்கள்: {line1}, {landmark} அருகில், {pincode}. ஆம் அல்லது இல்லை?"},
+ "confirm_prepaid": {"en": "Switch this order to online payment? Yes or no?", "hinglish": "Is order ko online payment pe kar dein? Haan ya nahi?", "hi": "इस ऑर्डर को ऑनलाइन भुगतान पर कर दें? हाँ या नहीं?", "ta": "இந்த ஆர்டரை ஆன்லைன் கட்டணத்துக்கு மாற்றலாமா? ஆம் அல்லது இல்லை?"},
+ "confirm_rto": {"en": "Should we return this order? It will not be delivered. Yes or no?", "hinglish": "Order wapas bhej dein? Phir deliver nahi hoga. Haan ya nahi?", "hi": "क्या ऑर्डर वापस भेज दें? फिर डिलीवरी नहीं होगी। हाँ या नहीं?", "ta": "ஆர்டரைத் திருப்பி அனுப்பலாமா? பிறகு வழங்கப்படாது. ஆம் அல்லது இல்லை?"},
+ "done_reattempt": {"en": "Done. Delivery is booked for {date}, {slot}.", "hinglish": "Ho gaya. Delivery {date}, {slot} ko book hai.", "hi": "हो गया। डिलीवरी {date}, {slot} को तय है।", "ta": "முடிந்தது. {date}, {slot} அன்று டெலிவரி பதிவானது."},
+ "done_address": {"en": "Done. Your address is updated.", "hinglish": "Ho gaya. Address update ho gaya.", "hi": "हो गया। पता अपडेट हो गया।", "ta": "முடிந்தது. முகவரி புதுப்பிக்கப்பட்டது."},
+ "done_prepaid": {"en": "Done. You will get a payment link.", "hinglish": "Ho gaya. Payment link aa jayega.", "hi": "हो गया। भुगतान लिंक आ जाएगा।", "ta": "முடிந்தது. கட்டண இணைப்பு வரும்."},
+ "done_rto": {"en": "Done. The order will be returned.", "hinglish": "Theek hai. Order wapas bhej diya jayega.", "hi": "ठीक है। ऑर्डर वापस भेज दिया जाएगा।", "ta": "சரி. ஆர்டர் திருப்பி அனுப்பப்படும்."},
+ "pending": {"en": "Noted. Our system is slow right now; this is not confirmed yet. We will message you.", "hinglish": "Note kar liya. System slow hai, abhi confirm nahi hua. Hum message karenge.", "hi": "नोट कर लिया। सिस्टम धीमा है, अभी पक्का नहीं हुआ। हम संदेश भेजेंगे।", "ta": "குறித்துக்கொண்டோம். இன்னும் உறுதியாகவில்லை. செய்தி அனுப்புகிறோம்."},
+ "no_offer": {"en": "Sorry, we cannot offer discounts or refunds. Would you like a new delivery time, or should we return the order?", "hinglish": "Sorry, discount ya refund nahi de sakte. Naya delivery time chahiye, ya order wapas bhej dein?", "hi": "माफ़ कीजिए, हम छूट या रिफंड नहीं दे सकते। नया डिलीवरी समय चाहिए, या ऑर्डर वापस भेज दें?", "ta": "மன்னிக்கவும், தள்ளுபடியோ பணத்திரும்பலோ தர இயலாது. புதிய டெலிவரி நேரம் வேண்டுமா, அல்லது திருப்பி அனுப்பலாமா?"},
+ "redirect": {"en": "I can only help with your delivery. ", "hinglish": "Main sirf delivery mein madad kar sakta hoon. ", "hi": "मैं केवल डिलीवरी में मदद कर सकता हूँ। ", "ta": "டெலிவரி பற்றி மட்டுமே உதவ முடியும். "},
+ "goodbye": {"en": "Sorry for the trouble. We will stop here. Our team can help if you need it.", "hinglish": "Pareshani ke liye sorry. Hum yahin rukte hain. Zarurat ho to hamari team madad karegi.", "hi": "परेशानी के लिए माफ़ कीजिए। हम यहीं रुकते हैं। ज़रूरत हो तो हमारी टीम मदद करेगी।", "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறோம். தேவையானால் எங்கள் குழு உதவும்."},
+ "stopped": {"en": "You are opted out. We will not message you again.", "hinglish": "Aapko opt out kar diya. Ab message nahi aayega.", "hi": "आपको हटा दिया गया है। अब संदेश नहीं आएगा।", "ta": "நீங்கள் விலகிவிட்டீர்கள். இனி செய்தி வராது."},
+ "handoff": {"en": "Our team will take this up and contact you.", "hinglish": "Hamari team aapse baat karegi.", "hi": "हमारी टीम आपसे बात करेगी।", "ta": "எங்கள் குழு உங்களைத் தொடர்புகொள்ளும்."},
+}
+
+
+def say(key, lang, **values):
+    return T[key].get(lang, T[key]["en"]).format(**values)

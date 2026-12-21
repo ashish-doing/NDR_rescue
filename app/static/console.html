@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NDR ops console</title>
+<style>body{margin:16px;font:14px system-ui}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
+tr[data-id]{cursor:pointer}#m span{display:inline-block;border:1px solid #ddd;border-radius:8px;padding:8px 14px;margin:0 8px 8px 0}
+main{display:flex;gap:20px;flex-wrap:wrap}section{flex:1;min-width:320px}.e{margin:4px 0;white-space:pre-wrap}</style>
+<h2>NDR ops console</h2><div id="m"></div>
+<p>State <select id="state"><option value="">all<option>open<option>confirming<option>resolved<option>human<option>closed<option>opted_out</select>
+Reason <select id="reason"><option value="">all<option>CUSTOMER_NOT_REACHABLE<option>ADDRESS_ISSUE<option>FUTURE_DELIVERY_REQUESTED<option>CUSTOMER_REFUSED<option>COD_NOT_READY</select>
+ AWB <input id="awb"><button id="go">Start conversation</button></p>
+<main><section><table id="list"></table></section>
+<section><div id="links"></div><div id="view"></div><p><button id="take">Take over</button> <input id="reply" placeholder="Reply as ops"><button id="send">Send</button></p></section></main>
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+const api = async (path, opts) => { const r = await fetch("/api/ops/" + path, opts); if (!r.ok) { alert(await r.text()); throw r; } return r.json(); };
+const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+async function refresh() {
+  const m = await api("metrics");
+  $("m").replaceChildren(...Object.entries(m).map(([k, v]) => el("span", `${k.replaceAll("_", " ")}: ${v ?? "-"}`)));
+  const rows = await api(`conversations?state=${$("state").value}&reason=${$("reason").value}`);
+  $("list").replaceChildren(...rows.map(c => {
+    const tr = document.createElement("tr"); tr.dataset.id = c.id;
+    tr.append(el("td", c.awb), el("td", c.reason), el("td", c.language), el("td", c.state));
+    tr.onclick = () => { current = c.id; show(); }; return tr; }));
+  if (current) show();
+}
+async function show() {
+  const list = await api(`conversations/${current}`);
+  const a = el("a", "Open customer chat"); a.href = `/chat/${current}`; a.target = "_blank"; $("links").replaceChildren(a);
+  $("view").replaceChildren(...list.map(e => { const d = el("div", `${new Date(e.at).toLocaleTimeString()}  [${e.kind}] ${e.text}`); d.className = "e"; return d; }));
+}
+$("take").onclick = async () => { await api(`conversations/${current}/takeover`, {method: "POST"}); refresh(); };
+$("send").onclick = async () => { await api(`conversations/${current}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("reply").value})}); $("reply").value = ""; show(); };
+$("go").onclick = async () => { current = (await api(`start/${$("awb").value.trim()}`, {method: "POST"})).conversation_id; refresh(); };
+$("state").onchange = $("reason").onchange = refresh;
+refresh(); setInterval(refresh, 5000);
+</script>
