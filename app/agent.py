@@ -28,6 +28,8 @@ def handle(conv, text, today, pincode_ok=lambda pin: True) -> Turn:
     """conv is a dict: state, language, reason, data. It is updated in place."""
     conv["language"] = lang = nlu.language(text, conv["language"])
     data = conv["data"]
+    if lang not in data.get("languages", [lang]):       # brand does not offer this language
+        conv["language"] = lang = "en"
 
     if nlu.is_stop(text):                       # STOP beats everything
         if conv["state"] == "opted_out":

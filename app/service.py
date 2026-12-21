@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app import agent, config, llm, nlu
+from app import agent, brands, config, llm, nlu
 from app.db import conversations, engine, events, now, opt_outs, writes
 from app.replies import say
 from app.security import decrypt, digest, encrypt, mask
@@ -57,7 +57,11 @@ async def start(awb, key):
     ndr = parse_ndr(await tms.ndr_for(awb))
     customer = ndr.get("customer") or {}
     phone_hash = digest(customer.get("phone", awb))
+    brand = ndr.get("brand", "your")
+    allowed = brands.settings(brand)
     lang = customer.get("preferred_language") or "en"
+    if lang not in allowed["languages"]:
+        lang = "en"
     with engine.begin() as db:
         stopped = db.execute(select(opt_outs).where(
             opt_outs.c.tenant == tenant, opt_outs.c.phone_hash == phone_hash)).first()
@@ -67,7 +71,7 @@ async def start(awb, key):
             id=conv_id, tenant=tenant, key_enc=encrypt(key), awb=awb, phone_hash=phone_hash,
             state="opted_out" if stopped else "open", reason=ndr["reason_code"], language=lang,
             data={"ndr_id": ndr.get("ndr_id", awb), "city": (ndr.get("address") or {}).get("city", ""),
-                  "names": customer.get("name", "").split(), "brand": ndr.get("brand", "your")},
+                  "names": customer.get("name", "").split(), "brand": brand, "languages": allowed["languages"]},
             created_at=now(), last_bot_at=now()))
     if stopped:
         log(conv_id, "system", "Not messaged: customer opted out earlier")
@@ -150,6 +154,11 @@ async def receive(conv_id, text):
                 conv["language"] = nlu.language(text, before["language"])
 
         replies = turn.replies
+        pending = conv["data"].get("pending") if conv["state"] == "confirming" else None
+        if pending and pending[0] not in brands.settings(conv["data"]["brand"])["actions"]:
+            conv["state"] = "human"                 # this brand does not allow it
+            conv["data"].pop("pending")
+            replies = [say("handoff", conv["language"])]
         if turn.action:
             name, payload = turn.action
             status = await write(conv, name, payload)

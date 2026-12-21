@@ -50,3 +50,10 @@ def test_stop_works_after_ops_takeover():
     c = conv()
     c["state"] = "human"
     assert agent.handle(c, "STOP", MONDAY).action == ("opt_out", {})
+
+
+def test_brand_language_limit():
+    c = conv()
+    c["data"]["languages"] = ["en", "hi"]
+    agent.handle(c, "நாளை மாலை வாருங்கள்", MONDAY)
+    assert c["language"] == "en"

@@ -27,7 +27,8 @@ Use a Neon connection string for DATABASE_URL.
 | Write-back, ledger, timeline | Tested against a fake TMS only |
 | Console, takeover, metrics | Built, not yet checked in a browser |
 | Real sandbox check, live deployment | Not done |
-| Brand config, cost per rescue, voice | Not done |
+| Brand config (allowed actions, languages) | Built; tone not done |
+| Cost per rescue, voice | Not done |
 
 ## AI usage log
 - 21 Dec: Claude designed the approach with me and wrote the first version of the code, tests and docs.

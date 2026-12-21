@@ -1,36 +1,50 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NDR ops console</title>
-<style>body{margin:16px;font:14px system-ui}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:6px;text-align:left}
-tr[data-id]{cursor:pointer}#m span{display:inline-block;border:1px solid #ddd;border-radius:8px;padding:8px 14px;margin:0 8px 8px 0}
-main{display:flex;gap:20px;flex-wrap:wrap}section{flex:1;min-width:320px}.e{margin:4px 0;white-space:pre-wrap}</style>
-<h2>NDR ops console</h2><div id="m"></div>
-<p>State <select id="state"><option value="">all<option>open<option>confirming<option>resolved<option>human<option>closed<option>opted_out</select>
-Reason <select id="reason"><option value="">all<option>CUSTOMER_NOT_REACHABLE<option>ADDRESS_ISSUE<option>FUTURE_DELIVERY_REQUESTED<option>CUSTOMER_REFUSED<option>COD_NOT_READY</select>
- AWB <input id="awb"><button id="go">Start conversation</button></p>
-<main><section><table id="list"></table></section>
-<section><div id="links"></div><div id="view"></div><p><button id="take">Take over</button> <input id="reply" placeholder="Reply as ops"><button id="send">Send</button></p></section></main>
+<title>Redeliver console</title>
+<style>
+:root{--ink:#14213d;--mute:#667085;--line:#e4e7ec;--bg:#f6f7f9;--brand:#0f766e}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:var(--ink);background:var(--bg)}
+header{background:var(--ink);color:#fff;padding:14px 24px;font-size:18px;font-weight:700}header small{font-weight:400;opacity:.7;margin-left:10px;font-size:13px}
+.wrap{padding:20px 24px}#m{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}.card b{display:block;font-size:26px}.card span{color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}select,input,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button{background:var(--brand);color:#fff;border-color:var(--brand);cursor:pointer}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:65vh}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}tr[data-id]{cursor:pointer}tr.on{background:#ecfdf5}
+.tag{padding:2px 8px;border-radius:99px;background:#eef2f6}.resolved{background:#d1fadf}.human{background:#fee4a6}.confirming{background:#dbeafe}.opted_out,.closed{background:#fee2e2}
+.e{margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--bg);white-space:pre-wrap;width:fit-content;max-width:85%}.customer{margin-left:auto;background:#d9fdd3}.ops{background:#dbeafe}.write,.system{margin:6px auto;background:none;color:var(--mute);font-size:12px}
+</style>
+<header>Redeliver<small>Failed delivery recovery</small></header>
+<div class="wrap"><div id="m"></div>
+<div class="bar"><select id="state"><option value="">All states<option>open<option>confirming<option>resolved<option>human<option>closed<option>opted_out</select>
+<select id="reason"><option value="">All reasons<option>CUSTOMER_NOT_REACHABLE<option>ADDRESS_ISSUE<option>FUTURE_DELIVERY_REQUESTED<option>CUSTOMER_REFUSED<option>COD_NOT_READY</select>
+<input id="awb" placeholder="AWB number"><button id="go">Start conversation</button></div>
+<main><section><table><thead><tr><th>Shipment<th>Reason<th>Language<th>State</tr></thead><tbody id="list"></tbody></table></section>
+<section><div id="links">Select a shipment to see the chat.</div><div id="view"></div><div class="bar"><button id="take">Take over</button><input id="reply" placeholder="Reply as ops"><button id="send">Send</button></div></section></main></div>
 <script>
 const $ = id => document.getElementById(id);
 let current = null;
 const api = async (path, opts) => { const r = await fetch("/api/ops/" + path, opts); if (!r.ok) { alert(await r.text()); throw r; } return r.json(); };
-const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const names = {contacted: "Contacted", resolved: "Resolved", rescued: "Rescued", rescued_pct: "Rescued %", median_minutes_to_resolve: "Median minutes to resolve"};
+const nice = s => s.replaceAll("_", " ").toLowerCase();
 async function refresh() {
   const m = await api("metrics");
-  $("m").replaceChildren(...Object.entries(m).map(([k, v]) => el("span", `${k.replaceAll("_", " ")}: ${v ?? "-"}`)));
+  $("m").replaceChildren(...Object.entries(m).map(([k, v]) => { const c = el("div", undefined, "card"); c.append(el("b", v ?? "-"), el("span", names[k] || k)); return c; }));
   const rows = await api(`conversations?state=${$("state").value}&reason=${$("reason").value}`);
   $("list").replaceChildren(...rows.map(c => {
-    const tr = document.createElement("tr"); tr.dataset.id = c.id;
-    tr.append(el("td", c.awb), el("td", c.reason), el("td", c.language), el("td", c.state));
-    tr.onclick = () => { current = c.id; show(); }; return tr; }));
+    const tr = el("tr", undefined, c.id === current ? "on" : ""); tr.dataset.id = c.id;
+    const state = el("td"); state.append(el("span", nice(c.state), "tag " + c.state));
+    tr.append(el("td", c.awb), el("td", nice(c.reason)), el("td", c.language), state);
+    tr.onclick = () => { current = c.id; refresh(); }; return tr; }));
   if (current) show();
 }
 async function show() {
   const list = await api(`conversations/${current}`);
   const a = el("a", "Open customer chat"); a.href = `/chat/${current}`; a.target = "_blank"; $("links").replaceChildren(a);
-  $("view").replaceChildren(...list.map(e => { const d = el("div", `${new Date(e.at).toLocaleTimeString()}  [${e.kind}] ${e.text}`); d.className = "e"; return d; }));
+  $("view").replaceChildren(...list.map(e => el("div", e.text, "e " + e.kind)));
 }
-$("take").onclick = async () => { await api(`conversations/${current}/takeover`, {method: "POST"}); refresh(); };
-$("send").onclick = async () => { await api(`conversations/${current}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("reply").value})}); $("reply").value = ""; show(); };
+$("take").onclick = async () => { if (!current) return; await api(`conversations/${current}/takeover`, {method: "POST"}); refresh(); };
+$("send").onclick = async () => { if (!current || !$("reply").value) return; await api(`conversations/${current}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("reply").value})}); $("reply").value = ""; show(); };
 $("go").onclick = async () => { current = (await api(`start/${$("awb").value.trim()}`, {method: "POST"})).conversation_id; refresh(); };
 $("state").onchange = $("reason").onchange = refresh;
 refresh(); setInterval(refresh, 5000);

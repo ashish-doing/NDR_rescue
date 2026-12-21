@@ -1,0 +1,4 @@
+{
+  "Lenskart Lite": {"actions": ["reattempt", "address", "rto"]},
+  "Plum": {"languages": ["en", "hinglish", "hi"]}
+}
