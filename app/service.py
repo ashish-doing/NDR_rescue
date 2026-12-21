@@ -43,13 +43,10 @@ def save(conv):
 
 
 def parse_ndr(body):
-    """The only place that knows the NDR response shape. Check it against probe.py."""
-    if isinstance(body, dict) and "reason_code" in body:
-        return body
-    items = body if isinstance(body, list) else next((v for v in body.values() if isinstance(v, list)), [])
-    if not items:
+    """GET /v1/ndr returns {"data": [...], "page", "next_page", ...}."""
+    if not body["data"]:
         raise TMSError(404, "no NDR for this shipment")
-    return items[-1]
+    return body["data"][-1]
 
 
 async def start(awb, key):

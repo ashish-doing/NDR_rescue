@@ -22,11 +22,11 @@ Use a Neon connection string for DATABASE_URL.
 ## Feature status
 | Item | State |
 | --- | --- |
-| TMS client: retries, rate limit, pagination, idempotency | Tested against a fake TMS only |
+| TMS client: retries, rate limit, pagination, idempotency | Failure tests on a fake TMS; repeat-key booking checked on the sandbox (21 Dec) |
 | Agent in English, Hinglish, Hindi, Tamil | Rules; 300/300 on the samples they were written from |
 | Write-back, ledger, timeline | Tested against a fake TMS only |
 | Console, takeover, metrics | Built, not yet checked in a browser |
-| Real sandbox check, live deployment | Not done |
+| Full conversation against the sandbox, live deployment | Not done |
 | Brand config (allowed actions, languages) | Built; tone not done |
 | Cost per rescue, voice | Not done |
 

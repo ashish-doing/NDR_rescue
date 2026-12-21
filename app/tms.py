@@ -91,8 +91,7 @@ class TMSClient:
         while page:
             body = await self._request("GET", "/v1/ndr", background=True,
                                        params={"status": "open", "page": page, "per_page": 50})
-            # TODO: name the list field once probe.py shows the real response
-            for item in next((v for v in body.values() if isinstance(v, list)), []):
+            for item in body["data"]:
                 yield item
             page = body.get("next_page")
 
