@@ -30,3 +30,8 @@ def test_full_conversation_writes_once():
         assert calls.count(("POST", "/v1/shipments/A1/reattempt")) == 1
         assert web.get("/api/ops/metrics", auth=("ops", "test")).json()["rescued"] == 1
         assert web.get("/api/ops/metrics", auth=("ops", "bad")).status_code == 401
+
+
+def test_health_accepts_head():
+    with TestClient(app) as web:
+        assert web.head("/health").status_code == 200

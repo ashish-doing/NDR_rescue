@@ -209,6 +209,6 @@ def metrics():
             "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None}
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])   # uptime monitors send HEAD
 def health():
     return {"ok": True}
