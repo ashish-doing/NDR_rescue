@@ -25,7 +25,7 @@ const $ = id => document.getElementById(id);
 let current = null;
 const api = async (path, opts) => { const r = await fetch("/api/ops/" + path, opts); if (!r.ok) { alert(await r.text()); throw r; } return r.json(); };
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
-const names = {contacted: "Contacted", resolved: "Resolved", rescued: "Rescued", rescued_pct: "Rescued %", median_minutes_to_resolve: "Median minutes to resolve"};
+const names = {contacted: "Contacted", resolved: "Resolved", rescued: "Rescued", rescued_pct: "Rescued %", median_minutes_to_resolve: "Median minutes to resolve", est_cost_per_rescue_inr: "Est. cost per rescue (₹)"};
 const nice = s => s.replaceAll("_", " ").toLowerCase();
 async function refresh() {
   const m = await api("metrics");

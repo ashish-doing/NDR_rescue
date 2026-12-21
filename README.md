@@ -11,24 +11,33 @@ and writes it back to the transport system (TMS).
 
 Console: http://localhost:8000 (login: OPS_USER / OPS_PASS). Each conversation has a customer chat link.
 
+## Live demo
+https://ndr-rescue.onrender.com
+
+Test login (console): user `ops`, password `<ADD BEFORE SUBMITTING>`
+
 ## Test
     python -m pytest
     python scripts/eval.py data/sample_conversations.jsonl
+    python scripts/live_check.py        # runs every path against the live app and the TMS sandbox
 
 ## Deploy (Render)
 New Web Service, connect the repo, runtime Docker, add the variables from `.env.example`.
-Use a Neon connection string for DATABASE_URL.
+Use a Neon connection string for DATABASE_URL. Point an uptime monitor at `/health`.
 
 ## Feature status
 | Item | State |
 | --- | --- |
-| TMS client: retries, rate limit, pagination, idempotency | Failure tests on a fake TMS; repeat-key booking checked on the sandbox (21 Dec) |
-| Agent in English, Hinglish, Hindi, Tamil | Rules; 300/300 on the samples they were written from |
-| Write-back, ledger, timeline | Tested against a fake TMS only |
-| Console, takeover, metrics | Built, not yet checked in a browser |
-| Full conversation against the sandbox, live deployment | Not done |
-| Brand config (allowed actions, languages) | Built; tone not done |
-| Cost per rescue, voice | Not done |
+| TMS client: retries, rate limit, pagination, idempotency | Built; failure cases tested on a fake TMS |
+| Agent in English, Hinglish, Hindi, Tamil | Rules; samples 300/300 (rules were written from them) |
+| Write-back and timeline | Reschedule checked live on 21 Dec; other paths: see live_check |
+| One reminder, then ops | Tested locally |
+| Ops console, takeover, metrics | Built |
+| Brand config: actions, languages, formal tone | Built |
+| Cost per rescue | Estimate from placeholder rates (MSG_COST_INR, LLM_CALL_COST_INR) |
+| Pincode serviceability check, Hindi and Tamil script replies | Built |
+| LLM fallback | Built, off unless LLM_API_KEY and LLM_MODEL are set |
+| Voice call | Not built |
 
 ## AI usage log
-- 21 Dec: Claude designed the approach with me and wrote the first version of the code, tests and docs.
+- 21 Dec: Claude designed the approach with me, wrote the code, tests and docs, and pushed some commits. I ran the sandbox probe and the deployment.

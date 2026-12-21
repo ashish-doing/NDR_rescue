@@ -52,6 +52,9 @@ def handle(conv, text, today, pincode_ok=lambda pin: True) -> Turn:
     pin, well_formed = nlu.pincode(text)
     day, when = nlu.day_offset(text, today), nlu.slot(text)
 
+    if nlu.is_no(text) and day is not None and when is None and conv["state"] == "confirming":
+        data.get("slot_parts", {}).pop("date", None)
+
     if conv["state"] == "confirming" and pin is None and day is None and when is None:
         if nlu.is_yes(text):
             name, payload = data.pop("pending")

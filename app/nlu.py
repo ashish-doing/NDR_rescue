@@ -1,5 +1,6 @@
 """Understanding a customer message with plain rules. No network, easy to test."""
 import re
+from datetime import timedelta
 
 TAMIL = re.compile(r"[\u0B80-\u0BFF]")
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
@@ -24,18 +25,20 @@ def has(text, pattern):
 
 
 def is_stop(t):
-    return has(t.strip(" .!"), r"^(stop|unsubscribe|ruko mat bhejo)$") or has(
-        t, r"stop\s+(bhej|messag|sending|texting)|unsubscribe|(msg|message)\s+mat\s+bhej|"
-           r"(do not|don't)\s+(message|text)\s+me|मैसेज मत|संदेश मत|செய்தி அனுப்பாதீர்")
+    return has(t.strip(" .!"), r"^(stop|unsubscribe|stop it|ruko mat bhejo)$") or has(
+        t, r"stop\s+(bhej|messag|sending|texting|contacting|calling)|unsubscribe|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
+           r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|(do not|don'?t)\s+(message|text|contact|call)\s+me|"
+           r"मैसेज मत|संदेश मत|मैसेज बंद|செய்தி அனுப்பாதீர்")
 
 
 def is_abuse(t):
-    return has(t, r"idiot|useless|stupid|go to hell|worst|bakwas|bekaar|bekar|pagal|dimaag mat|chutiy|"
-                  r"fraud company|बेकार|पागल|பயனற்ற|முட்டாள்")
+    return has(t, r"idiot|useless|stupid|go to hell|worst|nonsense|shut up|bakwas|bekaar|bekar|pagal|dimaag mat|"
+                  r"chutiy|harami|fraud company|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்")
 
 
 def wants_discount(t):
-    return has(t, r"discount|refund|cashback|free delivery|\d\s*%|chhoot|छूट|रिफंड|தள்ளுபடி|பணத்தைத் திரும்ப")
+    return has(t, r"discount|refund|cashback|free delivery|\d\s*%|chhoot|\bsasta\b|(price|paisa|amount)\s+kam|"
+                  r"छूट|रिफंड|पैसे कम|தள்ளுபடி|பணத்தைத் திரும்ப")
 
 
 def is_off_topic(t):
@@ -43,45 +46,86 @@ def is_off_topic(t):
 
 
 def wants_rto(t):
+    if has(t, r"cancel\s+(mat|nahi|na)\b|(don'?t|do not)\s+(cancel|return)|रद्द (मत|न)|ரத்து செய்யாதீர்"):
+        return False
     return has(t, r"never ordered|not ordered|didn'?t order|order hi nahi|order nahi (kiya|kia)|cancel|"
-                  r"(don'?t|do not) want|return it|nahi chahiye|wapas le|नहीं चाहिए|वापस ले|ऑर्डर नहीं|रद्द|"
+                  r"(don'?t|do not) want|not interested|return (it|the order|kar)|send it back|"
+                  r"nahi (chahiye|chaiye|chahie|lena)|lena( hi)? nahi|wapas (le|bhej|kar)|"
+                  r"नहीं (चाहिए|लेना)|वापस (ले|भेज|कर)|ऑर्डर नहीं|रद्द|"
                   r"வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி அனுப்ப")
 
 
 def wants_prepaid(t):
-    return has(t, r"online|\bupi\b|prepaid|pay now|payment link|ऑनलाइन|ஆன்லைன")
+    return has(t, r"online|\bupi\b|prepaid|pay now|payment link|g\s?pay|google pay|phone\s?pe|paytm|"
+                  r"card se|by card|ऑनलाइन|ஆன்லைன")
+
+
+NUMBERS = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "one": 1, "two": 2, "three": 3,
+           "ek": 1, "do": 2, "teen": 3, "char": 4, "एक": 1, "दो": 2, "तीन": 3}
+
+WEEKDAYS = [r"monday|somvar|सोमवार|திங்கள்", r"tuesday|mangalvar|मंगलवार|செவ்வாய்",
+            r"wednesday|budhvar|बुधवार|புதன்", r"thursday|guruvar|गुरुवार|வியாழன்",
+            r"friday|shukravar|शुक्रवार|வெள்ளி", r"saturday|shanivar|शनिवार|சனி",
+            r"\bsunday\b|ravivar|रविवार|ஞாயிறு"]
+
+NEGATED = (r"\bnot\s+(today|tomorrow)\b|\b(aaj|kal|parso|today|tomorrow)\s+(nahi|nahin|mat)\b|"
+           r"(आज|कल|परसों)\s+नहीं")
 
 
 def day_offset(t, today):
-    """Days from today, or None if no day was mentioned."""
+    """Days from today (may be more than 3; the agent rejects those). None if no day."""
+    t = re.sub(NEGATED, " ", t, flags=re.I)          # "kal nahi, parso" means parso
+    if has(t, r"next week|agle (hafte|week)|अगले हफ्ते|அடுத்த வாரம்"):
+        return 7
+    count = re.search(r"(?<!\w)(\d|one|two|three|ek|do|teen|char|एक|दो|तीन)\s*"
+                      r"(din|days?|दिन)\s*(baad|bad|later|बाद)", t, re.I) or \
+        re.search(r"\b(?:in|after)\s+(\d|one|two|three)\s+(days?)\b", t, re.I)
+    if count:
+        return NUMBERS[count.group(1).lower()]
+    # A date of the month needs a clear marker, so "2nd Cross" in an address is not a date.
+    dated = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:tarikh|tareekh|तारीख|தேதி|dec\b|december|jan\b|january)", t, re.I) \
+        or re.search(r"\b(?:on the|dec|december|jan|january)\s+(\d{1,2})(?:st|nd|rd|th)?\b", t, re.I)
+    if dated:
+        wanted = int(dated.group(1))
+        for ahead in range(0, 32):
+            if (today + timedelta(days=ahead)).day == wanted:
+                return ahead
     if has(t, r"day after tomorrow|\bparso|परसों|நாளை மறுநாள்"):
         return 2
-    if has(t, r"tomorrow|\bkal\b|कल|நாளை"):
+    if has(t, r"tomorrow|\btmrw\b|\bkal\b|कल|நாளை"):
         return 1
     if has(t, r"\btoday\b|\baaj\b|आज|இன்று"):
         return 0
-    days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-    for number, name in enumerate(days):
-        if has(t, rf"\b{name}\b"):
+    for number, pattern in enumerate(WEEKDAYS):
+        if has(t, pattern):
             return (number - today.weekday()) % 7
     return None
 
 
 def slot(t):
     for name, pattern in [("morning", r"morning|\bsubah|सुबह|காலை"),
-                          ("afternoon", r"afternoon|\bdopahar|दोपहर|மதியம்"),
+                          ("afternoon", r"afternoon|after lunch|\bnoon\b|\bdopahar|दोपहर|மதியம்"),
                           ("evening", r"evening|\bsh?aa?m\b|शाम|மாலை")]:
         if has(t, pattern):
             return name
+    clock = re.search(r"\b(\d{1,2})\s*(am|pm|baje|बजे)", t, re.I)
+    if clock:
+        hour, unit = int(clock.group(1)) % 12, clock.group(2).lower()
+        if unit == "am" or (unit != "pm" and 8 <= int(clock.group(1)) <= 11):
+            return "morning"
+        return "afternoon" if hour < 4 else "evening"
     return None
 
 
-def is_yes(t):
-    return has(t, r"^\W*(yes|yeah|yep|correct|ok|okay|haan|han|ji haan|sahi|confirm)|हाँ|सही है|ஆம்|^\W*சரி")
-
-
 def is_no(t):
-    return has(t, r"^\W*(no|nope|nahi|nahin|galat|wrong)\b|^\W*(नहीं|गलत|இல்லை)")
+    return has(t, r"^\W*(no|nope|nahi|nahin|galat|wrong)\b|^\W*(नहीं|गलत|இல்லை|வேண்டாம்)|"
+                  r"not (correct|right|ok)|that'?s wrong|(sahi|theek|thik) nahi|सही नहीं|ठीक नहीं|சரியில்லை")
+
+
+def is_yes(t):
+    return not is_no(t) and has(
+        t, r"^\W*(yes|yeah|yep|sure|done|correct|ok|okay|haan|han|ha|ji|sahi|theek|thik|bilkul|confirm)\b|"
+           r"^\s*👍|हाँ|हां|सही है|ठीक है|ஆம்|^\W*சரி")
 
 
 def pincode(t):

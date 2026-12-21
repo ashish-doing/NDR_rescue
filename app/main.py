@@ -37,16 +37,14 @@ async def poller():
     seen = set()
     while True:
         try:
-            count = 0
             async for ndr in service.client_for(config.TMS_API_KEY).open_ndrs():
                 with engine.begin() as db:
                     known = db.execute(select(conversations.c.id).where(conversations.c.awb == ndr["awb"])).first()
                 if not known and ndr["awb"] not in seen:
                     seen.add(ndr["awb"])
                     await service.start(ndr["awb"], config.TMS_API_KEY)
-                    count += 1
-                if count >= 10:                # pilot cap, so we never blast 2,000 people
-                    break
+                if len(seen) >= config.POLL_LIMIT:   # never blast 2,000 people
+                    return
         except Exception as e:
             log.error("poll failed: %s", type(e).__name__)
         await asyncio.sleep(300)
@@ -203,10 +201,14 @@ def metrics():
         rescued = db.execute(select(func.count(func.distinct(writes.c.conversation_id)))
                              .where(writes.c.status == "done",
                                     writes.c.action.in_(["reattempt", "address", "prepaid"]))).scalar()
+    with engine.begin() as db:
+        count = dict(db.execute(select(events.c.kind, func.count()).group_by(events.c.kind)).all())
+    cost = count.get("bot", 0) * config.MSG_COST_INR + count.get("llm", 0) * config.LLM_CALL_COST_INR
     minutes = [(end - start).total_seconds() / 60 for start, end in done]
     return {"contacted": contacted, "resolved": len(done), "rescued": rescued,
             "rescued_pct": round(100 * rescued / contacted, 1) if contacted else 0,
-            "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None}
+            "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None,
+            "est_cost_per_rescue_inr": round(cost / rescued, 2) if rescued else None}
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])   # uptime monitors send HEAD

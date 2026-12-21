@@ -35,3 +35,25 @@ def test_full_conversation_writes_once():
 def test_health_accepts_head():
     with TestClient(app) as web:
         assert web.head("/health").status_code == 200
+
+
+def test_one_reminder_then_ops_and_stop_covers_other_chats(monkeypatch):
+    import asyncio
+
+    from app import config
+    monkeypatch.setattr(config, "REMIND_AFTER_MIN", 0)
+    service.clients[digest("r")] = TMSClient("http://tms", "r", transport=httpx.MockTransport(fake))
+
+    async def run():
+        quiet, _ = await service.start("A1", "r")
+        await service.tick()
+        await service.tick()
+        await service.tick()
+        bot = [e for e in timeline(quiet) if e["kind"] == "bot"]
+        assert len(bot) == 2 and service.load(quiet)["state"] == "human"
+        first, _ = await service.start("A1", "r")
+        second, _ = await service.start("A1", "r")
+        await service.receive(first, "STOP")
+        assert await service.receive(second, "tomorrow evening") == []
+    from app.main import timeline
+    asyncio.run(run())

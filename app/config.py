@@ -9,6 +9,10 @@ EVAL_HOOKS = os.getenv("EVAL_HOOKS") == "1"
 OPS_USER = os.getenv("OPS_USER", "ops")
 OPS_PASS = os.getenv("OPS_PASS", "")                # console stays locked if empty
 POLL = os.getenv("POLL") == "1"
+POLL_LIMIT = int(os.getenv("POLL_LIMIT", "10"))       # pilot cap on auto-started chats
+# Placeholder rates for the cost card. Replace with real quotes.
+MSG_COST_INR = float(os.getenv("MSG_COST_INR", "1.0"))
+LLM_CALL_COST_INR = float(os.getenv("LLM_CALL_COST_INR", "0.05"))
 REMIND_AFTER_MIN = float(os.getenv("REMIND_AFTER_MIN", "30"))
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
 LLM_MODEL = os.getenv("LLM_MODEL", "")              # LLM is off unless both are set

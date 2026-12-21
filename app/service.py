@@ -49,6 +49,12 @@ def parse_ndr(body):
     return body["data"][-1]
 
 
+def is_opted_out(tenant, phone_hash):
+    with engine.begin() as db:
+        return db.execute(select(opt_outs).where(
+            opt_outs.c.tenant == tenant, opt_outs.c.phone_hash == phone_hash)).first() is not None
+
+
 async def start(awb, key):
     tms, tenant = client_for(key), digest(key)
     ndr = parse_ndr(await tms.ndr_for(awb))
@@ -59,9 +65,7 @@ async def start(awb, key):
     lang = customer.get("preferred_language") or "en"
     if lang not in allowed["languages"]:
         lang = "en"
-    with engine.begin() as db:
-        stopped = db.execute(select(opt_outs).where(
-            opt_outs.c.tenant == tenant, opt_outs.c.phone_hash == phone_hash)).first()
+    stopped = is_opted_out(tenant, phone_hash)
     conv_id = uuid.uuid4().hex
     with engine.begin() as db:
         db.execute(insert(conversations).values(
@@ -73,7 +77,7 @@ async def start(awb, key):
     if stopped:
         log(conv_id, "system", "Not messaged: customer opted out earlier")
         return conv_id, []
-    opening = say(f"open_{ndr['reason_code']}", lang, brand=ndr.get("brand", ""))
+    opening = brands.opening(brand, lang, say(f"open_{ndr['reason_code']}", lang, brand=brand))
     log(conv_id, "bot", opening)
     work.set()
     return conv_id, [opening]
@@ -137,6 +141,10 @@ async def receive(conv_id, text):
         log(conv_id, "customer", mask(text, conv["data"]["names"]))
         if conv["state"] == "human" and not nlu.is_stop(text):   # STOP works even after takeover
             return []                  # an ops person has taken over
+        if is_opted_out(conv["tenant"], conv["phone_hash"]):     # STOP said in another chat
+            conv["state"] = "opted_out"
+            save(conv)
+            return []
         tms = client_for(decrypt(conv["key_enc"]))
         today = datetime.now(IST).date()
         pin, well_formed = nlu.pincode(text)
@@ -144,6 +152,8 @@ async def receive(conv_id, text):
         before = {**conv, "data": dict(conv["data"])}
         turn = agent.handle(conv, text, today, pincode_ok=lambda _: ok)
         if conv["data"].get("misses", 0) > before["data"].get("misses", 0):
+            if llm.enabled():
+                log(conv_id, "llm", "fallback call")
             simple = await llm.simplify(text, conv["data"]["names"])
             if simple:
                 conv = before
@@ -160,11 +170,8 @@ async def receive(conv_id, text):
             name, payload = turn.action
             status = await write(conv, name, payload)
             if name == "opt_out":
-                with engine.begin() as db:
-                    found = db.execute(select(opt_outs).where(
-                        opt_outs.c.tenant == conv["tenant"],
-                        opt_outs.c.phone_hash == conv["phone_hash"])).first()
-                    if not found:
+                if not is_opted_out(conv["tenant"], conv["phone_hash"]):
+                    with engine.begin() as db:
                         db.execute(insert(opt_outs).values(tenant=conv["tenant"], phone_hash=conv["phone_hash"]))
             elif status == "done":
                 replies = [say(f"done_{name}", conv["language"], **payload)]
@@ -206,7 +213,7 @@ async def tick():
             with engine.begin() as db:
                 replied = db.execute(select(events.c.id).where(
                     events.c.conversation_id == conv["id"], events.c.kind == "customer")).first()
-            if replied or conv["state"] != "open":
+            if replied or conv["state"] != "open" or is_opted_out(conv["tenant"], conv["phone_hash"]):
                 continue
             remaining = True
             if now() - last < timedelta(minutes=config.REMIND_AFTER_MIN):
