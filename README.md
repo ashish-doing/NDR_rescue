@@ -4,7 +4,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 
 **Live:** https://ndr-rescue.onrender.com · [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md)
 
-**Console test login:** user `ops`, password `<ADD BEFORE SUBMITTING>`. The live app only holds TMS sandbox data. Open the console at `/`.
+**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. Open the console at `/`.
 
 > The free Render service sleeps when idle, so the first request after a quiet spell can take up to a minute.
 
