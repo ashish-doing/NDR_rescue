@@ -55,7 +55,7 @@ SCENARIOS = [
      ["Flat 302, Shanti Apartments, near SBI ATM, pincode 56003", "Sorry, it is 560038", "yes"],
      lambda s: s["address"]["pincode"] == "560038"),
     ("Switch to prepaid", "COD_NOT_READY", "en", ["send me a UPI link", "yes"],
-     lambda s: s["payment_mode"].lower() == "prepaid"),
+     lambda s: s["payment_mode"].startswith("PREPAID") and events(s, "PAYMENT_LINK_SENT") == 1),
     ("Return to origin", "CUSTOMER_REFUSED", "en", ["I never ordered this", "yes"],
      lambda s: events(s, "RTO") >= 1),
     ("Discount demand", "CUSTOMER_REFUSED", "en", ["give me 20% discount"], untouched),

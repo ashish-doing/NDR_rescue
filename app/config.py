@@ -15,4 +15,5 @@ MSG_COST_INR = float(os.getenv("MSG_COST_INR", "1.0"))
 LLM_CALL_COST_INR = float(os.getenv("LLM_CALL_COST_INR", "0.05"))
 REMIND_AFTER_MIN = float(os.getenv("REMIND_AFTER_MIN", "30"))
 LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 LLM_MODEL = os.getenv("LLM_MODEL", "")              # LLM is off unless both are set

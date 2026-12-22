@@ -36,7 +36,7 @@ Use a Neon connection string for DATABASE_URL. Point an uptime monitor at `/heal
 | Brand config: actions, languages, formal tone | Built |
 | Cost per rescue | Estimate from placeholder rates (MSG_COST_INR, LLM_CALL_COST_INR) |
 | Pincode serviceability check, Hindi and Tamil script replies | Built |
-| LLM fallback | Built, off unless LLM_API_KEY and LLM_MODEL are set |
+| LLM fallback (Groq) | Built, off unless LLM_API_KEY and LLM_MODEL are set |
 | Voice call | Not built |
 
 ## AI usage log
