@@ -4,11 +4,27 @@
 #top{background:var(--c);color:#fff;padding:14px 16px;font-weight:600}
 #log{flex:1;overflow:auto;padding:16px}.m{max-width:75%;margin:6px 0;padding:8px 12px;border-radius:8px;background:#fff;width:fit-content;white-space:pre-wrap}
 .customer{margin-left:auto;background:#dcf8c6}.ops{background:#dbeafe}form{display:flex;gap:8px;padding:8px}input{flex:1;padding:10px;font:inherit}
-button{background:var(--c);color:#fff;border:0;border-radius:8px;padding:0 16px;font:inherit}</style>
-<div id="top">Delivery chat</div><div id="log"></div><form><input id="t" autocomplete="off" placeholder="Message"><button>Send</button></form>
+select{font:inherit}#mic.on{background:#b91c1c}button{background:var(--c);color:#fff;border:0;border-radius:8px;padding:0 16px;font:inherit}</style>
+<div id="top">Delivery chat</div><div id="log"></div><form><input id="t" autocomplete="off" placeholder="Message"><select id="vl" title="Voice language"><option value="en-IN">English</option><option value="hi-IN">Hindi</option><option value="ta-IN">Tamil</option></select><button type="button" id="mic" title="Talk instead of typing">Speak</button><button>Send</button></form>
 <script>
 const id = location.pathname.split("/").pop(), box = document.getElementById("log"), input = document.getElementById("t");
-let shown = 0;
+let shown = 0, voiceOn = false;
+const lang = () => document.getElementById("vl").value, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang(); speechSynthesis.speak(u);
+}
+const mic = document.getElementById("mic");
+if (!SR) { mic.style.display = "none"; document.getElementById("vl").style.display = "none"; }
+else mic.onclick = () => {
+  voiceOn = true;                       // after the first tap, replies are also read aloud
+  const r = new SR(); r.lang = lang(); r.interimResults = false;
+  mic.classList.add("on"); mic.textContent = "Listening";
+  r.onresult = ev => { input.value = ev.results[0][0].transcript; document.querySelector("form").requestSubmit(); };
+  r.onend = () => { mic.classList.remove("on"); mic.textContent = "Speak"; };
+  r.onerror = () => { r.onend(); };
+  r.start();
+};
 fetch(`/api/chat/${id}/info`).then(r => r.ok ? r.json() : null).then(i => {
   if (!i) return; document.getElementById("top").textContent = i.name; document.title = i.name + " delivery chat";
   document.documentElement.style.setProperty("--c", i.color);
@@ -17,6 +33,7 @@ async function load() {
   const list = await (await fetch(`/api/chat/${id}`)).json();
   for (const e of list.slice(shown)) {
     const d = document.createElement("div"); d.className = "m " + e.kind; d.textContent = e.text; box.append(d);
+    if (voiceOn && e.kind !== "customer") speak(e.text);
   }
   if (list.length > shown) box.scrollTop = box.scrollHeight;
   shown = list.length;

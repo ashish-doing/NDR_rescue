@@ -49,7 +49,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | G1 Eval harness and cost | Done. Cost uses placeholder rates | `scripts/eval.py`, `/api/ops/metrics` |
 | G2 Config per brand | Done | `app/brands.json` |
 | Bonus: pincode check, Hindi and Tamil script | Done | |
-| Bonus: voice call | Not built | |
+| Bonus: voice | Browser voice mode on the chat page: speak, hear replies (Chrome/Edge). Not a phone call | `app/static/chat.html` |
 
 ## Tech stack
 
@@ -126,6 +126,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 python -m pytest                                   # 61 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md
+python scripts/try.py                               # type your own sentences, no network needed
 python scripts/live_check.py                       # 11 scenarios against the deployed app + sandbox
 ```
 
@@ -148,7 +149,7 @@ app/
   db.py security.py config.py
   static/         chat.html, console.html
 tests/            61 tests, plus fake_tms.py
-scripts/          eval.py, live_check.py, phrase_report.py, probe.py
+scripts/          eval.py, live_check.py, phrase_report.py, try.py, probe.py
 docs/             discovery.md, phrases.md
 ```
 

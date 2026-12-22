@@ -30,7 +30,7 @@ About 18% of COD orders fail the first attempt. The desk reaches roughly 35% of 
 
 ## Not in scope (on purpose)
 - Real WhatsApp. The pilot uses a web chat. The channel is one small piece to swap.
-- Voice calls.
+- Phone voice calls (real telephony). The chat page has a browser voice mode instead.
 - Discounts, refunds, free delivery. Nobody can promise these.
 - Changing order contents or amounts.
 - Courier-side app changes.
