@@ -31,6 +31,13 @@ def log(conv_id, kind, text):
         db.execute(insert(events).values(conversation_id=conv_id, at=now(), kind=kind, text=text))
 
 
+def last_bot_text(conv_id):
+    with engine.begin() as db:
+        row = db.execute(select(events.c.text).where(events.c.conversation_id == conv_id, events.c.kind == "bot")
+                         .order_by(events.c.id.desc()).limit(1)).first()
+    return row[0] if row else ""
+
+
 def load(conv_id):
     with engine.begin() as db:
         row = db.execute(select(conversations).where(conversations.c.id == conv_id)).mappings().first()

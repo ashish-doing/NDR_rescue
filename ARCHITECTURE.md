@@ -193,11 +193,11 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | PII in logs | The worker logs only the exception type. No message text goes to logs | `main.py` |
 | Phone numbers at rest | Stored as an HMAC hash | `security.digest` |
 | TMS key at rest | Encrypted with a key derived from `SECRET_KEY` | `security.encrypt` |
-| Console access | HTTP basic auth with constant-time compare. The console stays locked if `OPS_PASS` is empty | `main.ops` |
+| Console access | HTTP basic auth, constant-time compare, several named users, lock-out after repeated failures, takeover is signed with the user's name. Locked if no password is set | `main.ops` |
 | Injected CSS | Brand and accent colours must match `#rrggbb` | `brands.safe_color` |
 | Pages | Messages are inserted as text nodes, never as HTML | `static/*.html` |
 
-**Known gaps.** The address a customer types is stored in our own database unmasked, because the ops desk needs it. The eval endpoints have no authentication because the brief requires them, and are switched on only by `EVAL_HOOKS=1`. The chat link is an unguessable id and acts as the customer's password. There is one console login, not one per brand. Nothing rate-limits the public endpoints.
+**Known gaps.** The address a customer types is stored in our own database unmasked, because the ops desk needs it. The eval endpoints have no authentication because the brief requires them, and are switched on only by `EVAL_HOOKS=1`. The chat link is an unguessable id and acts as the customer's password; it expires after `CHAT_TTL_HOURS` (72) and is limited to 20 messages a minute per chat and 60 per address. The console has named logins (`OPS_USERS`) and locks an address for 10 minutes after 8 wrong passwords, but there are no roles and no per-brand logins. The limits are in memory, so they reset on restart and work for one instance only.
 
 ---
 

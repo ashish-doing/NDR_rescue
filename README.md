@@ -49,7 +49,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | G1 Eval harness and cost | Done. Cost uses placeholder rates | `scripts/eval.py`, `/api/ops/metrics` |
 | G2 Config per brand | Done | `app/brands.json` |
 | Bonus: pincode check, Hindi and Tamil script | Done | |
-| Bonus: voice | Browser voice mode on the chat page: speak, hear replies (Chrome/Edge). Not a phone call | `app/static/chat.html` |
+| Bonus: voice | Browser voice mode on the chat page (Chrome/Edge). Phone call webhook for Twilio, tested with simulated webhooks only, not with a real phone | `app/static/chat.html`, `app/voice.py` |
 
 ## Tech stack
 
@@ -85,6 +85,9 @@ No TMS to hand? `python tests/fake_tms.py` starts a local one (add `FLAKY=1` for
 | `SECRET_KEY` | Hashes phone numbers and encrypts stored TMS keys |
 | `EVAL_HOOKS` | `1` turns on the two `/api/eval/...` endpoints |
 | `OPS_USER`, `OPS_PASS` | Console login. Locked if `OPS_PASS` is empty |
+| `OPS_USERS` | Several console logins, `asha:pw1,ravi:pw2`. Takeovers are signed with the name |
+| `CHAT_TTL_HOURS` | Customer chat links stop working after this many hours (72) |
+| `PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Phone calls. Off unless all are set |
 | `POLL`, `POLL_LIMIT` | `1` starts the poller; cap on chats it may start |
 | `REMIND_AFTER_MIN` | Minutes of silence before the one reminder (default 30) |
 | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional fallback model. Off unless key and model are set |

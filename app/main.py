@@ -6,13 +6,15 @@ import statistics
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from app import brands, config, service
+from app import brands, config, guard, service, voice
 from app.db import conversations, engine, events, writes
 from app.tms import TMSError, TMSUnavailable
 
@@ -119,8 +121,25 @@ def chat_page(conv_id: str):
     return FileResponse(STATIC / "chat.html")
 
 
+chat_limit = guard.Window(20, 60)         # messages per chat per minute
+ip_limit = guard.Window(60, 60)           # messages per address per minute
+login_fails = guard.Window(8, 600)        # wrong console passwords per address per 10 minutes
+
+
+def chat_alive(conv_id):
+    """Customer links stop working after CHAT_TTL_HOURS."""
+    conv = service.load(conv_id)
+    if not conv:
+        raise HTTPException(404)
+    made = conv["created_at"]
+    made = made if made.tzinfo else made.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) - made > timedelta(hours=config.CHAT_TTL_HOURS):
+        raise HTTPException(410, "This chat link has expired")
+
+
 @app.get("/api/chat/{conv_id}")
 def chat_history(conv_id: str):
+    chat_alive(conv_id)
     return timeline(conv_id, ["bot", "customer", "ops"])
 
 
@@ -135,7 +154,10 @@ def chat_info(conv_id: str):
 
 
 @app.post("/api/chat/{conv_id}")
-async def chat_send(conv_id: str, body: Message):
+async def chat_send(conv_id: str, body: Message, request: Request):
+    chat_alive(conv_id)
+    if not (chat_limit.check(conv_id) and ip_limit.check(guard.client_ip(request))):
+        raise HTTPException(429, "Too many messages, slow down")
     if await service.receive(conv_id, body.text[:1000]) is None:
         raise HTTPException(404)
     return {"ok": True}
@@ -145,11 +167,27 @@ async def chat_send(conv_id: str, body: Message):
 basic = HTTPBasic()
 
 
-def ops(c: HTTPBasicCredentials = Depends(basic)):
-    ok = config.OPS_PASS and secrets.compare_digest(c.username.encode(), config.OPS_USER.encode()) \
-        and secrets.compare_digest(c.password.encode(), config.OPS_PASS.encode())
-    if not ok:
+def ops_users():
+    users = {}
+    for pair in config.OPS_USERS.split(","):
+        if ":" in pair:
+            name, password = pair.strip().split(":", 1)
+            users[name] = password
+    if config.OPS_PASS:
+        users.setdefault(config.OPS_USER, config.OPS_PASS)
+    return users
+
+
+def ops(request: Request, c: HTTPBasicCredentials = Depends(basic)):
+    """Returns the name of the ops person. Eight wrong tries from one address lock it for ten minutes."""
+    ip = guard.client_ip(request)
+    if login_fails.blocked(ip):
+        raise HTTPException(429, "Too many wrong passwords, try later")
+    password = ops_users().get(c.username)
+    if password is None or not secrets.compare_digest(c.password.encode(), password.encode()):
+        login_fails.check(ip)
         raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+    return c.username
 
 
 @app.get("/", dependencies=[Depends(ops)])
@@ -186,25 +224,36 @@ async def ops_start(awb: str):
     return {"conversation_id": conv_id}
 
 
-@app.post("/api/ops/conversations/{conv_id}/takeover", dependencies=[Depends(ops)])
-async def takeover(conv_id: str):
+@app.post("/api/ops/conversations/{conv_id}/takeover")
+async def takeover(conv_id: str, who: str = Depends(ops)):
     async with service.locks[conv_id]:
         conv = service.load(conv_id)
         if not conv or conv["state"] == "opted_out":
             raise HTTPException(409, "cannot take over")
         conv["state"] = "human"
         service.save(conv)
-    service.log(conv_id, "system", "Ops took over")
+    service.log(conv_id, "system", f"Ops took over ({who})")
     return {"ok": True}
 
 
-@app.post("/api/ops/conversations/{conv_id}/messages", dependencies=[Depends(ops)])
-def ops_message(conv_id: str, body: Message):
+@app.post("/api/ops/conversations/{conv_id}/messages")
+def ops_message(conv_id: str, body: Message, who: str = Depends(ops)):
     conv = service.load(conv_id)
     if not conv or conv["state"] != "human":
         raise HTTPException(409, "take over first; opted-out customers cannot be messaged")
     service.log(conv_id, "ops", body.text)
     return {"ok": True}
+
+
+class Call(BaseModel):
+    to: str
+
+
+@app.post("/api/ops/conversations/{conv_id}/call", dependencies=[Depends(ops)])
+async def call_customer(conv_id: str, body: Call):
+    if not service.load(conv_id):
+        raise HTTPException(404)
+    return await voice.place_call(conv_id, body.to)
 
 
 @app.get("/api/ops/metrics", dependencies=[Depends(ops)])
@@ -225,6 +274,9 @@ def metrics():
             "rescued_pct": round(100 * rescued / contacted, 1) if contacted else 0,
             "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None,
             "est_cost_per_rescue_inr": round(cost / rescued, 2) if rescued else None}
+
+
+app.include_router(voice.router)
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])   # uptime monitors send HEAD
