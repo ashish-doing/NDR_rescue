@@ -57,3 +57,15 @@ def test_brand_language_limit():
     c["data"]["languages"] = ["en", "hi"]
     agent.handle(c, "நாளை மாலை வாருங்கள்", MONDAY)
     assert c["language"] == "en"
+
+
+def test_off_topic_with_day_word_is_not_a_slot():
+    turn = agent.handle(conv(), "Aaj match kaun jeeta?", MONDAY)
+    assert turn.replies[0].startswith("Main sirf delivery") and turn.action is None
+
+
+def test_slot_that_has_passed_today_is_not_booked():
+    c = conv()
+    turn = agent.handle(c, "aaj subah aa jao", MONDAY, hour=15)
+    assert turn.action is None and c["state"] == "open" and "slot" not in c["data"]["slot_parts"]
+    assert agent.handle(conv(), "aaj shaam", MONDAY, hour=15).replies[0].startswith("Confirm")

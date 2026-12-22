@@ -1,4 +1,6 @@
 {
-  "Lenskart Lite": {"actions": ["reattempt", "address", "rto"], "tone": "formal"},
-  "Plum": {"languages": ["en", "hinglish", "hi"]}
+  "Lenskart Lite": {"color": "#1f3a8a", "tone": "formal", "actions": ["reattempt", "address", "rto"]},
+  "Plum": {"color": "#7c3aed", "languages": ["en", "hinglish", "hi"]},
+  "boAt": {"color": "#c1121f"},
+  "Wakefit": {"color": "#0b6e4f", "display_name": "Wakefit Sleep"}
 }

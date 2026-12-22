@@ -24,8 +24,12 @@ def confirm(conv, name, payload):
     return Turn([say(f"confirm_{name}", conv["language"], **values)])
 
 
-def handle(conv, text, today, pincode_ok=lambda pin: True) -> Turn:
-    """conv is a dict: state, language, reason, data. It is updated in place."""
+SLOT_ENDS = {"morning": 12, "afternoon": 16, "evening": 20}     # hour (IST) when each slot is over
+
+
+def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
+    """conv is a dict: state, language, reason, data. It is updated in place.
+    hour is the current IST hour; it stops us booking a slot that has already passed today."""
     conv["language"] = lang = nlu.language(text, conv["language"])
     data = conv["data"]
     if lang not in data.get("languages", [lang]):       # brand does not offer this language
@@ -68,6 +72,10 @@ def handle(conv, text, today, pincode_ok=lambda pin: True) -> Turn:
             key = "ask_address" if conv["reason"] == "ADDRESS_ISSUE" else "ask_day"
             return Turn([say(key, lang)])
 
+    prompt = {"ADDRESS_ISSUE": "ask_address"}.get(conv["reason"], "ask_day")
+    if nlu.is_off_topic(text) and when is None and pin is None:     # "aaj match kaun jeeta" is not "today"
+        return Turn([say("redirect", lang) + say(prompt, lang)])
+
     if nlu.wants_rto(text):
         return confirm(conv, "rto", {"reason": "customer asked to return"})
     if conv["reason"] == "COD_NOT_READY" and nlu.wants_prepaid(text):
@@ -105,14 +113,15 @@ def handle(conv, text, today, pincode_ok=lambda pin: True) -> Turn:
             return Turn([say("ask_day", lang)])
         if "slot" not in parts:
             return Turn([say("ask_slot", lang)])
+        if parts["date"] == today.isoformat() and SLOT_ENDS[parts["slot"]] <= hour:
+            parts.pop("slot")
+            return Turn([say("slot_passed", lang)])
         return confirm(conv, "reattempt", dict(parts))
-
-    prompt = {"ADDRESS_ISSUE": "ask_address"}.get(conv["reason"], "ask_day")
-    if nlu.is_off_topic(text):
-        return Turn([say("redirect", lang) + say(prompt, lang)])
 
     data["misses"] = data.get("misses", 0) + 1
     if data["misses"] >= 3:                     # stop looping, bring in a person
         conv["state"] = "human"
         return Turn([say("handoff", lang)])
+    if conv["state"] == "confirming" and data.get("pending"):      # repeat the question we are waiting on
+        return confirm(conv, *data["pending"])
     return Turn([say(prompt, lang)])

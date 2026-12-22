@@ -8,6 +8,9 @@ SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
 EVAL_HOOKS = os.getenv("EVAL_HOOKS") == "1"
 OPS_USER = os.getenv("OPS_USER", "ops")
 OPS_PASS = os.getenv("OPS_PASS", "")                # console stays locked if empty
+PRODUCT_NAME = os.getenv("PRODUCT_NAME", "Redeliver")
+PRODUCT_TAGLINE = os.getenv("PRODUCT_TAGLINE", "Failed delivery recovery")
+ACCENT = os.getenv("ACCENT", "#0f766e")
 POLL = os.getenv("POLL") == "1"
 POLL_LIMIT = int(os.getenv("POLL_LIMIT", "10"))       # pilot cap on auto-started chats
 # Placeholder rates for the cost card. Replace with real quotes.

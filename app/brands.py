@@ -1,5 +1,6 @@
 """Per-company settings from brands.json. A brand not listed gets the defaults."""
 import json
+import re
 from pathlib import Path
 
 DEFAULT = {"actions": ["reattempt", "address", "prepaid", "rto"], "languages": ["en", "hinglish", "hi", "ta"]}
@@ -17,7 +18,11 @@ def opening(brand: str, language: str, text: str) -> str:
         return text
     for greeting in GREETINGS:
         text = text.removeprefix(greeting)
-    return FORMAL[language] + text
+    return FORMAL[language] + text[:1].lower() + text[1:]
+
+
+def safe_color(value, default="#0f766e") -> str:
+    return value if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) else default
 
 
 def settings(brand: str) -> dict:

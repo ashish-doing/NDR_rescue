@@ -1,6 +1,8 @@
 """Optional fallback when the rules do not understand (Groq, OpenAI-compatible API).
 It only rewrites the message into simple English that the rules can read.
 It never decides actions and never talks to customers."""
+import re
+
 import httpx
 
 from app import config
@@ -20,6 +22,11 @@ transport = None        # tests replace this
 
 def enabled() -> bool:
     return bool(config.LLM_API_KEY and config.LLM_MODEL)
+
+
+def allowed(text: str, reason: str) -> bool:
+    """Never send address chats, long messages or anything with 3+ digits to a third party."""
+    return enabled() and reason != "ADDRESS_ISSUE" and len(text) <= 140 and not re.search(r"\d{3,}", text)
 
 
 async def simplify(text: str, names=()) -> str | None:

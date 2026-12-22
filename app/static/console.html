@@ -13,7 +13,7 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;bord
 .tag{padding:2px 8px;border-radius:99px;background:#eef2f6}.resolved{background:#d1fadf}.human{background:#fee4a6}.confirming{background:#dbeafe}.opted_out,.closed{background:#fee2e2}
 .e{margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--bg);white-space:pre-wrap;width:fit-content;max-width:85%}.customer{margin-left:auto;background:#d9fdd3}.ops{background:#dbeafe}.write,.system{margin:6px auto;background:none;color:var(--mute);font-size:12px}
 </style>
-<header>Redeliver<small>Failed delivery recovery</small></header>
+<header><span id="product">Redeliver</span><small id="tagline">Failed delivery recovery</small></header>
 <div class="wrap"><div id="m"></div>
 <div class="bar"><select id="state"><option value="">All states<option>open<option>confirming<option>resolved<option>human<option>closed<option>opted_out</select>
 <select id="reason"><option value="">All reasons<option>CUSTOMER_NOT_REACHABLE<option>ADDRESS_ISSUE<option>FUTURE_DELIVERY_REQUESTED<option>CUSTOMER_REFUSED<option>COD_NOT_READY</select>
@@ -47,5 +47,6 @@ $("take").onclick = async () => { if (!current) return; await api(`conversations
 $("send").onclick = async () => { if (!current || !$("reply").value) return; await api(`conversations/${current}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("reply").value})}); $("reply").value = ""; show(); };
 $("go").onclick = async () => { current = (await api(`start/${$("awb").value.trim()}`, {method: "POST"})).conversation_id; refresh(); };
 $("state").onchange = $("reason").onchange = refresh;
+api("config").then(c => { $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.title = c.product + " console"; document.documentElement.style.setProperty("--brand", c.accent); });
 refresh(); setInterval(refresh, 5000);
 </script>

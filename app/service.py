@@ -150,14 +150,15 @@ async def receive(conv_id, text):
         pin, well_formed = nlu.pincode(text)
         ok = await pincode_serviceable(tms, pin) if well_formed else True
         before = {**conv, "data": dict(conv["data"])}
-        turn = agent.handle(conv, text, today, pincode_ok=lambda _: ok)
-        if conv["data"].get("misses", 0) > before["data"].get("misses", 0):
-            if llm.enabled():
-                log(conv_id, "llm", "fallback call")
+        clock = datetime.now(IST)
+        hour = clock.hour + clock.minute / 60
+        turn = agent.handle(conv, text, today, pincode_ok=lambda _: ok, hour=hour)
+        if conv["data"].get("misses", 0) > before["data"].get("misses", 0) and llm.allowed(text, conv["reason"]):
+            log(conv_id, "llm", "fallback call")
             simple = await llm.simplify(text, conv["data"]["names"])
             if simple:
                 conv = before
-                turn = agent.handle(conv, simple, today, pincode_ok=lambda _: ok)
+                turn = agent.handle(conv, simple, today, pincode_ok=lambda _: ok, hour=hour)
                 conv["language"] = nlu.language(text, before["language"])
 
         replies = turn.replies

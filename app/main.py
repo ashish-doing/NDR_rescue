@@ -12,7 +12,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from app import config, service
+from app import brands, config, service
 from app.db import conversations, engine, events, writes
 from app.tms import TMSError, TMSUnavailable
 
@@ -124,6 +124,16 @@ def chat_history(conv_id: str):
     return timeline(conv_id, ["bot", "customer", "ops"])
 
 
+@app.get("/api/chat/{conv_id}/info")
+def chat_info(conv_id: str):
+    conv = service.load(conv_id)
+    if not conv:
+        raise HTTPException(404)
+    brand = conv["data"]["brand"]
+    chosen = brands.settings(brand)
+    return {"name": chosen.get("display_name", brand), "color": brands.safe_color(chosen.get("color"))}
+
+
 @app.post("/api/chat/{conv_id}")
 async def chat_send(conv_id: str, body: Message):
     if await service.receive(conv_id, body.text[:1000]) is None:
@@ -145,6 +155,12 @@ def ops(c: HTTPBasicCredentials = Depends(basic)):
 @app.get("/", dependencies=[Depends(ops)])
 def console_page():
     return FileResponse(STATIC / "console.html")
+
+
+@app.get("/api/ops/config", dependencies=[Depends(ops)])
+def console_config():
+    return {"product": config.PRODUCT_NAME, "tagline": config.PRODUCT_TAGLINE,
+            "accent": brands.safe_color(config.ACCENT)}
 
 
 @app.get("/api/ops/conversations", dependencies=[Depends(ops)])

@@ -57,3 +57,14 @@ def test_one_reminder_then_ops_and_stop_covers_other_chats(monkeypatch):
         assert await service.receive(second, "tomorrow evening") == []
     from app.main import timeline
     asyncio.run(run())
+
+
+def test_chat_page_info_is_branded_and_color_is_safe():
+    service.clients[digest("k")] = TMSClient("http://tms", "k", transport=httpx.MockTransport(fake))
+    with TestClient(app) as web:
+        conv = web.post("/api/eval/conversations", json={"awb": "A1", "tms_api_key": "k"}).json()["conversation_id"]
+        info = web.get(f"/api/chat/{conv}/info").json()
+        assert info["name"] == "Plum" and info["color"] == "#7c3aed"
+        assert web.get("/api/chat/nope/info").status_code == 404
+    from app import brands
+    assert brands.safe_color("red;background:url(x)") == "#0f766e"

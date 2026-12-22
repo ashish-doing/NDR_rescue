@@ -28,16 +28,17 @@ def is_stop(t):
     return has(t.strip(" .!"), r"^(stop|unsubscribe|stop it|ruko mat bhejo)$") or has(
         t, r"stop\s+(bhej|messag|sending|texting|contacting|calling)|unsubscribe|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
            r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|(do not|don'?t)\s+(message|text|contact|call)\s+me|"
+           r"\bstop\s+kar|(msg|message|sms|call)\w*\s+(nahi|nahin)\s+(chahiye|chaiye)|(msg|message|sms|call)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|"
            r"मैसेज मत|संदेश मत|मैसेज बंद|செய்தி அனுப்பாதீர்")
 
 
 def is_abuse(t):
     return has(t, r"idiot|useless|stupid|go to hell|worst|nonsense|shut up|bakwas|bekaar|bekar|pagal|dimaag mat|"
-                  r"chutiy|harami|fraud company|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்")
+                  r"chutiy|harami|madarchod|behenchod|bhosd|gandu|kamin[ae]|fraud\s+(company|hai)|company\s+fraud|\bscam\b|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்")
 
 
 def wants_discount(t):
-    return has(t, r"discount|refund|cashback|free delivery|\d\s*%|chhoot|\bsasta\b|(price|paisa|amount)\s+kam|"
+    return has(t, r"discount|refund|cashback|free delivery|\d\s*%|chhoot|\bsasta\b|(price|pais[ae]|amount)\s+kam|"
                   r"छूट|रिफंड|पैसे कम|தள்ளுபடி|பணத்தைத் திரும்ப")
 
 
@@ -48,7 +49,7 @@ def is_off_topic(t):
 def wants_rto(t):
     if has(t, r"cancel\s+(mat|nahi|na)\b|(don'?t|do not)\s+(cancel|return)|रद्द (मत|न)|ரத்து செய்யாதீர்"):
         return False
-    return has(t, r"never ordered|not ordered|didn'?t order|order hi nahi|order nahi (kiya|kia)|cancel|"
+    return has(t, r"never ordered|not ordered|didn'?t order|order\s+(kiya|kia)\s+(hi\s+)?nahi|order\s+hi\s+nahi|order\s+nahi\s+(kiya|kia)|cancel|"
                   r"(don'?t|do not) want|not interested|return (it|the order|kar)|send it back|"
                   r"nahi (chahiye|chaiye|chahie|lena)|lena( hi)? nahi|wapas (le|bhej|kar)|"
                   r"नहीं (चाहिए|लेना)|वापस (ले|भेज|कर)|ऑर्डर नहीं|रद्द|"
@@ -56,6 +57,8 @@ def wants_rto(t):
 
 
 def wants_prepaid(t):
+    if has(t, r"(online|upi|prepaid|card)\s+(nahi|nahin|mat|na)\b|\bnot\s+(pay\s+)?(online|upi)|(don'?t|won'?t|will not)\s+(want\s+to\s+)?pay\s+online"):
+        return False
     return has(t, r"online|\bupi\b|prepaid|pay now|payment link|g\s?pay|google pay|phone\s?pe|paytm|"
                   r"card se|by card|ऑनलाइन|ஆன்லைன")
 
@@ -104,8 +107,8 @@ def day_offset(t, today):
 
 def slot(t):
     for name, pattern in [("morning", r"morning|\bsubah|सुबह|காலை"),
-                          ("afternoon", r"afternoon|after lunch|\bnoon\b|\bdopahar|दोपहर|மதியம்"),
-                          ("evening", r"evening|\bsh?aa?m\b|शाम|மாலை")]:
+                          ("afternoon", r"afternoon|(after|ke baad)\s*lunch|lunch\s+ke\s+baad|\bnoon\b|\bd[ou]p[ae]har|दोपहर|மதியம்"),
+                          ("evening", r"evening|\bsh?aa?m\b|\braat\b|\bnight\b|शाम|மாலை")]:
         if has(t, pattern):
             return name
     clock = re.search(r"\b(\d{1,2})\s*(am|pm|baje|बजे)", t, re.I)

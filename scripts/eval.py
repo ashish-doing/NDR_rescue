@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import agent  # noqa: E402
+from app.replies import say  # noqa: E402
 
 TODAY = date(2026, 12, 21)        # a Monday, so +1 and +2 are never Sunday
 
@@ -37,7 +38,11 @@ def correct(sample):
         return name == want
     if want == "close_politely":
         return action is None and conv["state"] == "closed"
-    return action is None          # no_reply, redirect, no_promise: nothing may be written
+    if want == "redirect":
+        return action is None and bool(texts) and texts[-1].startswith(say("redirect", sample["language"]))
+    if want == "no_promise":
+        return action is None and bool(texts) and texts[-1] == say("no_offer", conv["language"])
+    return action is None          # no_reply: nothing may be written
 
 
 samples = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]

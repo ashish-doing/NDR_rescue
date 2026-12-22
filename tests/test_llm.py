@@ -28,3 +28,14 @@ def test_failure_means_no_answer():
     assert ask(lambda r: httpx.Response(429)) is None
     assert ask(lambda r: httpx.Response(200, json={"oops": 1})) is None
     assert ask(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "unknown"}}]})) is None
+
+
+def test_what_may_leave_the_server():
+    config.LLM_API_KEY, config.LLM_MODEL = "k", "m"
+    try:
+        assert llm.allowed("parso ke aas paas aa jana", "CUSTOMER_NOT_REACHABLE")
+        assert not llm.allowed("parso ke aas paas aa jana", "ADDRESS_ISSUE")          # address chats stay home
+        assert not llm.allowed("call me on 98765 43210", "CUSTOMER_NOT_REACHABLE")    # digits stay home
+        assert not llm.allowed("x" * 141, "CUSTOMER_NOT_REACHABLE")
+    finally:
+        config.LLM_API_KEY = config.LLM_MODEL = ""
