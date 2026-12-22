@@ -69,3 +69,40 @@ def test_slot_that_has_passed_today_is_not_booked():
     turn = agent.handle(c, "aaj subah aa jao", MONDAY, hour=15)
     assert turn.action is None and c["state"] == "open" and "slot" not in c["data"]["slot_parts"]
     assert agent.handle(conv(), "aaj shaam", MONDAY, hour=15).replies[0].startswith("Confirm")
+
+
+def test_not_today_does_not_mean_today():
+    c = conv()
+    agent.handle(c, "aaj nhi", MONDAY)
+    turn = agent.handle(c, "shaam", MONDAY)
+    assert turn.action is None and c["state"] == "open" and "pending" not in c["data"]
+
+
+def test_payment_link_asked_in_any_chat_switches_to_prepaid():
+    for text in ["UPI link bhej do", "payment link whatsapp pe bhej do", "नकद नहीं था। क्या मैं ऑनलाइन भुगतान कर सकता हूँ?"]:
+        c = conv()
+        c["data"]["payment_mode"] = "COD"
+        agent.handle(c, text, MONDAY)
+        assert c["data"]["pending"][0] == "prepaid"
+
+
+def test_prepaid_shipment_is_not_switched_again():
+    c = conv()
+    c["data"]["payment_mode"] = "PREPAID"
+    agent.handle(c, "UPI link bhej do", MONDAY)
+    assert "pending" not in c["data"]
+
+
+def test_short_days_and_typos():
+    tuesday = date(2026, 12, 22)
+    for word, offset in [("fri", 3), ("thr", 2), ("wed", 1), ("thurdsday", 2), ("thrusday", 2)]:
+        assert nlu.day_offset(word, tuesday) == offset, word
+
+
+def test_nah_is_no_and_y_is_yes():
+    assert nlu.is_no("nah") and nlu.is_no("not today") and nlu.is_no("nhi")
+    assert nlu.is_yes("y") and not nlu.is_yes("nah")
+
+
+def test_stop_in_english_with_do_not():
+    assert agent.handle(conv(), "I want it do not message me", MONDAY).action == ("opt_out", {})

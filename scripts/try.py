@@ -4,7 +4,7 @@
 Commands: /new starts a fresh chat, /quit exits. Pincodes starting with 9 are treated as not serviceable.
 """
 import sys
-from datetime import date
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -33,7 +33,8 @@ while True:
         continue
     if not text:
         continue
-    turn = agent.handle(conv, text, date.today(), pincode_ok=lambda p: not p.startswith("9"), hour=10)
+    now = datetime.now(timezone(timedelta(hours=5, minutes=30)))     # real IST time, like the live app
+    turn = agent.handle(conv, text, now.date(), pincode_ok=lambda p: not p.startswith("9"), hour=now.hour)
     for r in turn.replies:
         print("  bot:", r)
     if not turn.replies:

@@ -78,7 +78,7 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
 
     if nlu.wants_rto(text):
         return confirm(conv, "rto", {"reason": "customer asked to return"})
-    if conv["reason"] == "COD_NOT_READY" and nlu.wants_prepaid(text):
+    if nlu.wants_prepaid(text) and day is None and when is None and data.get("payment_mode", "COD") == "COD":
         return confirm(conv, "prepaid", {})
 
     # Address: collected over one or more messages.

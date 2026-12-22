@@ -72,7 +72,8 @@ async def start(awb, key):
             id=conv_id, tenant=tenant, key_enc=encrypt(key), awb=awb, phone_hash=phone_hash,
             state="opted_out" if stopped else "open", reason=ndr["reason_code"], language=lang,
             data={"ndr_id": ndr.get("ndr_id", awb), "city": (ndr.get("address") or {}).get("city", ""),
-                  "names": customer.get("name", "").split(), "brand": brand, "languages": allowed["languages"]},
+                  "names": customer.get("name", "").split(), "brand": brand, "languages": allowed["languages"],
+                  "payment_mode": ndr.get("payment_mode", "COD")},
             created_at=now(), last_bot_at=now()))
     if stopped:
         log(conv_id, "system", "Not messaged: customer opted out earlier")

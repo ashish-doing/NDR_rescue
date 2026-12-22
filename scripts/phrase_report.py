@@ -150,7 +150,7 @@ PREFIX = [(key, lang, text.split("{")[0]) for key, langs in T.items() for lang, 
 
 def reply_key(reply):
     for key, lang, prefix in sorted(PREFIX, key=lambda x: -len(x[2])):
-        if len(prefix) > 8 and reply.startswith(prefix):
+        if len(prefix) >= 8 and reply.startswith(prefix):
             return key, lang
     return "?", "?"
 
