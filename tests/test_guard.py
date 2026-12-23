@@ -92,3 +92,34 @@ def test_call_button_is_off_without_twilio_settings():
         cid = start(web, "g5")
         assert web.post(f"/api/ops/conversations/{cid}/call", json={"to": "+910000000000"},
                         auth=("ops", "test")).status_code == 501
+
+
+def test_report_counts_rescues_by_reason_and_language():
+    with TestClient(app) as web:
+        cid = start(web, "g6")
+        url = f"/api/eval/conversations/{cid}/messages"
+        web.post(url, json={"text": "kal shaam ko bhej do"})
+        web.post(url, json={"text": "haan"})
+        r = web.get("/api/ops/report", auth=("ops", "test")).json()
+        assert r["rescued"] >= 1 and r["by_reason"][0]["key"] == "CUSTOMER_NOT_REACHABLE"
+        assert any(i["key"] == "hinglish" for i in r["by_language"])
+        assert r["outcomes"]["rescued"] == r["rescued"]
+        assert web.get("/report", auth=("ops", "test")).status_code == 200
+        assert web.get("/report").status_code == 401
+
+
+def test_language_toggle_changes_reply_language_and_is_limited_to_brand_languages():
+    with TestClient(app) as web:
+        cid = start(web, "g7")
+        assert web.post(f"/api/chat/{cid}/language", json={"lang": "hi"}).status_code == 200
+        assert web.get(f"/api/chat/{cid}/info").json()["language"] == "hi"
+        assert web.post(f"/api/chat/{cid}/language", json={"lang": "ta"}).status_code == 400    # Plum has no Tamil
+        assert web.post(f"/api/chat/{cid}/language", json={"lang": "fr"}).status_code == 400
+        web.post(f"/api/chat/{cid}", json={"text": "ok"})          # no language signal: keeps Hindi
+        last = web.get(f"/api/chat/{cid}").json()[-1]["text"]
+        assert any("\u0900" <= ch <= "\u097F" for ch in last)
+
+
+def test_console_config_says_whether_calls_are_on(monkeypatch):
+    with TestClient(app) as web:
+        assert web.get("/api/ops/config", auth=("ops", "test")).json()["calls"] is False

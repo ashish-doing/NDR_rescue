@@ -150,7 +150,24 @@ def chat_info(conv_id: str):
         raise HTTPException(404)
     brand = conv["data"]["brand"]
     chosen = brands.settings(brand)
-    return {"name": chosen.get("display_name", brand), "color": brands.safe_color(chosen.get("color"))}
+    return {"name": chosen.get("display_name", brand), "color": brands.safe_color(chosen.get("color")),
+            "language": conv["language"], "languages": conv["data"].get("languages", ["en"])}
+
+
+class Language(BaseModel):
+    lang: str
+
+
+@app.post("/api/chat/{conv_id}/language")
+async def chat_language(conv_id: str, body: Language):
+    chat_alive(conv_id)
+    async with service.locks[conv_id]:
+        conv = service.load(conv_id)
+        if body.lang not in conv["data"].get("languages", ["en"]):
+            raise HTTPException(400, "This brand does not offer that language")
+        conv["language"] = body.lang
+        service.save(conv)
+    return {"ok": True}
 
 
 @app.post("/api/chat/{conv_id}")
@@ -198,7 +215,8 @@ def console_page():
 @app.get("/api/ops/config", dependencies=[Depends(ops)])
 def console_config():
     return {"product": config.PRODUCT_NAME, "tagline": config.PRODUCT_TAGLINE,
-            "accent": brands.safe_color(config.ACCENT)}
+            "accent": brands.safe_color(config.ACCENT),
+            "calls": bool(config.TWILIO_ACCOUNT_SID and config.TWILIO_AUTH_TOKEN and config.TWILIO_FROM and config.PUBLIC_URL)}
 
 
 @app.get("/api/ops/conversations", dependencies=[Depends(ops)])
@@ -254,6 +272,52 @@ async def call_customer(conv_id: str, body: Call):
     if not service.load(conv_id):
         raise HTTPException(404)
     return await voice.place_call(conv_id, body.to)
+
+
+def pct(part, whole):
+    return round(100 * part / whole, 1) if whole else 0
+
+
+@app.get("/report", dependencies=[Depends(ops)])
+def report_page():
+    return FileResponse(STATIC / "report.html")
+
+
+@app.get("/api/ops/report", dependencies=[Depends(ops)])
+def report():
+    """The week-1 view: what was rescued, for whom, and what it cost."""
+    with engine.begin() as db:
+        convs = db.execute(select(conversations.c.id, conversations.c.state, conversations.c.reason,
+                                  conversations.c.language, conversations.c.data)).all()
+        contacted_ids = {r[0] for r in db.execute(select(events.c.conversation_id).where(events.c.kind == "bot").distinct())}
+        done = db.execute(select(writes.c.conversation_id, writes.c.action).where(writes.c.status == "done")).all()
+        count = dict(db.execute(select(events.c.kind, func.count()).group_by(events.c.kind)).all())
+    rescued = {c for c, a in done if a in ("reattempt", "address", "prepaid")}
+    returned = {c for c, a in done if a == "rto"} - rescued
+    rows = [c for c in convs if c[0] in contacted_ids]
+
+    def split(pick):
+        groups = {}
+        for c in rows:
+            g = groups.setdefault(pick(c), [0, 0])
+            g[0] += 1
+            g[1] += c[0] in rescued
+        return sorted(({"key": k, "contacted": v[0], "rescued": v[1], "pct": pct(v[1], v[0])} for k, v in groups.items()),
+                      key=lambda x: -x["contacted"])
+
+    states = [c[1] for c in rows]
+    cost = count.get("bot", 0) * config.MSG_COST_INR + count.get("llm", 0) * config.LLM_CALL_COST_INR
+    n = len(rows)
+    return {"contacted": n, "rescued": len(rescued), "rescue_rate_pct": pct(len(rescued), n),
+            "outcomes": {"rescued": len(rescued), "returned to origin": len(returned),
+                         "opted out": states.count("opted_out"), "handed to ops": states.count("human"),
+                         "closed (upset customer)": states.count("closed"),
+                         "waiting for customer": states.count("open") + states.count("confirming")},
+            "by_reason": split(lambda c: c[2]), "by_language": split(lambda c: c[3]),
+            "by_brand": split(lambda c: (c[4] or {}).get("brand", "?")),
+            "messages_per_conversation": round(count.get("bot", 0) / n, 1) if n else 0,
+            "llm_calls": count.get("llm", 0),
+            "est_cost_per_rescue_inr": round(cost / len(rescued), 2) if rescued else None}
 
 
 @app.get("/api/ops/metrics", dependencies=[Depends(ops)])

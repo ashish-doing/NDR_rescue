@@ -3,7 +3,7 @@
 <style>
 :root{--ink:#14213d;--mute:#667085;--line:#e4e7ec;--bg:#f6f7f9;--brand:#0f766e}
 *{box-sizing:border-box}body{margin:0;font:14px system-ui;color:var(--ink);background:var(--bg)}
-header{background:var(--ink);color:#fff;padding:14px 24px;font-size:18px;font-weight:700}header small{font-weight:400;opacity:.7;margin-left:10px;font-size:13px}
+header{background:var(--ink);color:#fff;padding:14px 24px;font-size:18px;font-weight:700;display:flex;align-items:baseline}header a{margin-left:auto;color:#fff;font-size:14px;font-weight:400}header small{font-weight:400;opacity:.7;margin-left:10px;font-size:13px}
 .wrap{padding:20px 24px}#m{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}.card b{display:block;font-size:26px}.card span{color:var(--mute)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}select,input,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
@@ -13,13 +13,13 @@ table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;bord
 .tag{padding:2px 8px;border-radius:99px;background:#eef2f6}.resolved{background:#d1fadf}.human{background:#fee4a6}.confirming{background:#dbeafe}.opted_out,.closed{background:#fee2e2}
 .e{margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--bg);white-space:pre-wrap;width:fit-content;max-width:85%}.customer{margin-left:auto;background:#d9fdd3}.ops{background:#dbeafe}.write,.system{margin:6px auto;background:none;color:var(--mute);font-size:12px}
 </style>
-<header><span id="product">Redeliver</span><small id="tagline">Failed delivery recovery</small></header>
+<header><span id="product">Redeliver</span><small id="tagline">Failed delivery recovery</small><a href="/report">Report</a></header>
 <div class="wrap"><div id="m"></div>
 <div class="bar"><select id="state"><option value="">All states<option>open<option>confirming<option>resolved<option>human<option>closed<option>opted_out</select>
 <select id="reason"><option value="">All reasons<option>CUSTOMER_NOT_REACHABLE<option>ADDRESS_ISSUE<option>FUTURE_DELIVERY_REQUESTED<option>CUSTOMER_REFUSED<option>COD_NOT_READY</select>
 <input id="awb" placeholder="AWB number"><button id="go">Start conversation</button></div>
 <main><section><table><thead><tr><th>Shipment<th>Reason<th>Language<th>State</tr></thead><tbody id="list"></tbody></table></section>
-<section><div id="links">Select a shipment to see the chat.</div><div id="view"></div><div class="bar"><button id="take">Take over</button><input id="reply" placeholder="Reply as ops"><button id="send">Send</button></div></section></main></div>
+<section><div id="links">Select a shipment to see the chat.</div><div id="view"></div><div class="bar"><button id="take">Take over</button><button id="call" hidden>Call</button><input id="reply" placeholder="Reply as ops"><button id="send">Send</button></div></section></main></div>
 <script>
 const $ = id => document.getElementById(id);
 let current = null;
@@ -46,7 +46,11 @@ async function show() {
 $("take").onclick = async () => { if (!current) return; await api(`conversations/${current}/takeover`, {method: "POST"}); refresh(); };
 $("send").onclick = async () => { if (!current || !$("reply").value) return; await api(`conversations/${current}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("reply").value})}); $("reply").value = ""; show(); };
 $("go").onclick = async () => { current = (await api(`start/${$("awb").value.trim()}`, {method: "POST"})).conversation_id; refresh(); };
+$("call").onclick = async () => {
+  const to = current && prompt("Customer phone number with country code, for example +919876543210");
+  if (to) { await api(`conversations/${current}/call`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({to: to.trim()})}); alert("Calling now"); }
+};
 $("state").onchange = $("reason").onchange = refresh;
-api("config").then(c => { $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.title = c.product + " console"; document.documentElement.style.setProperty("--brand", c.accent); });
+api("config").then(c => { $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.title = c.product + " console"; $("call").hidden = !c.calls; document.documentElement.style.setProperty("--brand", c.accent); });
 refresh(); setInterval(refresh, 5000);
 </script>
