@@ -49,11 +49,11 @@ CASES = [
  ("Slot", NR, ["Haan chahiye. parso shaam mein aa jao bhaiya", "theek hai"], slot(2, "evening")),
  # ---- only half the information ----
  ("Half answer", NR, ["main ghar pe nahi tha, kal bhej do"], ask("ask_slot")),
- ("Half answer", NR, ["shaam ko aa jana"], ask("ask_day")),
- ("Half answer", NR, ["shukravar ko aana"], ask("ask_day")),
- ("Half answer", NR, ["ravivar ko aana"], ask("ask_day")),
- ("Half answer", NR, ["next week bhej dena"], ask("ask_day")),
- ("Half answer", NR, ["30 tarikh ko shaam"], ask("ask_day")),
+ ("Half answer", NR, ["shaam ko aa jana"], ask("ask_day_slot")),
+ ("Half answer", NR, ["shukravar ko aana"], ask("day_out")),
+ ("Half answer", NR, ["ravivar ko aana"], ask("no_sunday")),
+ ("Half answer", NR, ["next week bhej dena"], ask("day_out")),
+ ("Half answer", NR, ["30 tarikh ko shaam"], ask("day_out")),
  # ---- confirming ----
  ("Confirm", NR, ["kal shaam", "haan"], slot(1, "evening")),
  ("Confirm", NR, ["kal shaam", "ji haan"], slot(1, "evening")),
@@ -76,7 +76,7 @@ CASES = [
  ("Address", AD, ["mera address hai B-17, Green Park Extension, SBI ATM ke paas, 110016", "haan"],
   addr("B-17, Green Park Extension", "SBI ATM", "110016")),
  ("Address", AD, ["pincode 411021"], ask("ask_address")),
- ("Address", AD, ["house number 45 hai"], ask("ask_address")),
+ ("Address", AD, ["house number 45 hai"], ask("ask_pincode")),
  ("Address", AD, ["Apollo hospital ke paas"], ask("ask_address")),
  ("Address", AD, ["Flat 12, Sai Residency, Hanuman mandir ke paas, pincode 41102"], ask("bad_pincode")),
  ("Address", AD, ["Flat 12, Sai Residency, Hanuman mandir ke paas, pincode 999999"], ask("bad_pincode")),
@@ -143,6 +143,29 @@ CASES = [
  ("Hindi/Tamil/English", NR, ["तुम लोग बेकार हो, परेशान मत करो।"], ("goodbye",)),
  ("Hindi/Tamil/English", NR, ["I was travelling. Deliver day after tomorrow in the evening please", "Yes, correct"], slot(2, "evening")),
  ("Hindi/Tamil/English", NR, ["please don't cancel, send tomorrow evening", "ok"], slot(1, "evening")),
+ # ---- dates, typos, memory (added after hands-on testing) ----
+ ("Date", NR, ["24 ko bhejna", "shaam", YES], slot(3, "evening")),
+ ("Date", NR, ["24 ko subah", YES], slot(3, "morning")),
+ ("Date", NR, ["24/12 dopahar", YES], slot(3, "afternoon")),
+ ("Date", NR, ["wed evening", YES], slot(2, "evening")),
+ ("Date", NR, ["thurdsday dopahar", YES], slot(3, "afternoon")),
+ ("Date", NR, ["thu sham", YES], slot(3, "evening")),
+ ("Date", NR, ["kaal sham", YES], slot(1, "evening")),
+ ("Date", NR, ["kal shaam", "even"], ("confirm", "confirm_reattempt")),
+ ("Memory", NR, ["wed", "hmm"], ask("ask_slot")),
+ ("Memory", NR, ["aaj nhi", "shaam"], ask("ask_day_slot")),
+ ("Memory", AD, ["Flat 12, Sai Residency, Hanuman mandir ke paas", "ok"], ask("ask_pincode")),
+ ("Memory", AD, ["Flat 12, Sai Residency, Hanuman mandir ke paas, pincode 41102", "ok"], ask("ask_pincode")),
+ ("Memory", NR, ["Flat 12, Sai Residency, Hanuman mandir ke paas", "411021", YES], addr("Flat 12, Sai Residency", "Hanuman mandir", "411021")),
+ ("Hours", NR, ["till when services are opened give me time duration"], ask("slot_info")),
+ ("Hours", NR, ["timing kya hai"], ask("slot_info")),
+ ("Confirm", NR, ["kal shaam", "n"], ask("ask_day")),
+ ("Confirm", NR, ["kal shaam", "you got it"], slot(1, "evening")),
+ ("Confirm", NR, ["kal shaam", "kar do"], slot(1, "evening")),
+ ("Confirm", NR, ["kal shaam", "nah"], ask("ask_day")),
+ ("Payment", NR, ["UPI link bhej do", YES], ("prepaid",)),
+ ("Payment", NR, ["payment link whatsapp pe bhej do", "haan"], ("prepaid",)),
+ ("Return", NR, ["nhi chahiye", "haan"], ("rto",)),
 ]
 
 PREFIX = [(key, lang, text.split("{")[0]) for key, langs in T.items() for lang, text in langs.items()]
@@ -193,6 +216,9 @@ def show(what):
         return f"update address: {what[1]} | landmark {what[2]} | {what[3]}"
     if kind == "ask":
         return {"ask_day": "ask for the day", "ask_slot": "ask for the time", "ask_address": "ask for the address",
+                "ask_day_slot": "ask for the day (time already noted)", "ask_pincode": "ask for the pincode",
+                "day_out": "say the day is outside the booking window", "no_sunday": "say there is no Sunday delivery",
+                "today_over": "say nothing is left today", "slot_info": "explain the three slots",
                 "bad_pincode": "reject the pincode"}.get(what[1], what[1])
     return {"prepaid": "switch to prepaid", "rto": "return to origin", "stop": "opt out, say nothing more",
             "no_offer": "refuse discount or refund politely", "goodbye": "close politely, write nothing",

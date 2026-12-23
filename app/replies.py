@@ -1,12 +1,14 @@
 """Every word a customer sees is in this file. The model never writes to customers,
 so it cannot promise a refund or a discount."""
+import re
+from datetime import date
 
 T = {
  "open_CUSTOMER_NOT_REACHABLE": {
-  "en": "Hi! We could not reach you to deliver your {brand} order. Which day (today to 3 days ahead, no Sunday) and time (morning, afternoon, evening) suits you? Reply STOP to opt out.",
-  "hinglish": "Namaste! Aapka {brand} order deliver karne ke liye hum aap tak pahunch nahi paaye. Kaunsa din aur time (subah, dopahar, shaam) theek rahega? Band karne ke liye STOP likhein.",
-  "hi": "नमस्ते! हम आपका {brand} ऑर्डर पहुँचाने के लिए आपसे संपर्क नहीं कर पाए। कौन सा दिन और समय (सुबह, दोपहर, शाम) ठीक रहेगा? बंद करने के लिए STOP लिखें।",
-  "ta": "வணக்கம்! உங்கள் {brand} ஆர்டரை வழங்க உங்களைத் தொடர்புகொள்ள முடியவில்லை. எந்த நாள், எந்த நேரம் (காலை, மதியம், மாலை) வசதி? நிறுத்த STOP அனுப்புங்கள்."},
+  "en": "Hi! We could not reach you to deliver your {brand} order. Which day in the next 3 days (not Sunday) and which time (morning, afternoon or evening) suits you? Reply STOP to opt out.",
+  "hinglish": "Namaste! Aapka {brand} order deliver karne ke liye hum aap tak pahunch nahi paaye. Agle 3 din mein se kaunsa din (Sunday chhodkar) aur kaunsa time (subah, dopahar ya shaam) theek rahega? Band karne ke liye STOP likhein.",
+  "hi": "नमस्ते! हम आपका {brand} ऑर्डर पहुँचाने के लिए आपसे संपर्क नहीं कर पाए। अगले 3 दिनों में से कौन सा दिन (रविवार छोड़कर) और कौन सा समय (सुबह, दोपहर या शाम) ठीक रहेगा? बंद करने के लिए STOP लिखें।",
+  "ta": "வணக்கம்! உங்கள் {brand} ஆர்டரை வழங்க உங்களைத் தொடர்புகொள்ள முடியவில்லை. அடுத்த 3 நாட்களில் எந்த நாள் (ஞாயிறு தவிர), எந்த நேரம் (காலை, மதியம், மாலை) வசதி? நிறுத்த STOP அனுப்புங்கள்."},
  "open_ADDRESS_ISSUE": {
   "en": "Hi! Your {brand} order could not be delivered due to an address problem. Please send the house number, a landmark and the pincode. Reply STOP to opt out.",
   "hinglish": "Namaste! Address ki dikkat se aapka {brand} order deliver nahi hua. Ghar number, landmark aur pincode bhejiye. Band karne ke liye STOP likhein.",
@@ -27,8 +29,15 @@ T = {
   "hinglish": "Namaste! Aapka {brand} order accept nahi hua. Chahiye to din aur time batayein, ya return ke liye bolein. Band karne ke liye STOP likhein.",
   "hi": "नमस्ते! आपका {brand} ऑर्डर स्वीकार नहीं हुआ। चाहिए तो दिन और समय बताएँ, या वापसी के लिए कहें। बंद करने के लिए STOP लिखें।",
   "ta": "வணக்கம்! உங்கள் {brand} ஆர்டர் ஏற்கப்படவில்லை. வேண்டுமானால் நாள், நேரம் சொல்லுங்கள், அல்லது திருப்பி அனுப்பச் சொல்லுங்கள். நிறுத்த STOP அனுப்புங்கள்."},
- "ask_day": {"en": "Which day? Today to 3 days ahead, no Sunday.", "hinglish": "Kaunsa din? Aaj se 3 din tak, Sunday nahi.", "hi": "कौन सा दिन? आज से 3 दिन तक, रविवार नहीं।", "ta": "எந்த நாள்? இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு இல்லை."},
- "ask_slot": {"en": "Which time: morning, afternoon or evening?", "hinglish": "Kaunsa time: subah, dopahar ya shaam?", "hi": "कौन सा समय: सुबह, दोपहर या शाम?", "ta": "எந்த நேரம்: காலை, மதியம் அல்லது மாலை?"},
+ "ask_day": {"en": "Which day suits you? Pick any day from {first} to {last}. We do not deliver on Sunday.", "hinglish": "Kaunsa din theek rahega? {first} se {last} ke beech koi bhi din chunein. Sunday ko delivery nahi hoti.", "hi": "कौन सा दिन ठीक रहेगा? {first} से {last} के बीच कोई भी दिन चुनें। रविवार को डिलीवरी नहीं होती।", "ta": "எந்த நாள் வசதி? {first} முதல் {last} வரை ஏதாவது ஒரு நாளைத் தேர்ந்தெடுங்கள். ஞாயிறு டெலிவரி இல்லை."},
+ "ask_day_slot": {"en": "Noted: {slot}. Which day suits you? Pick any day from {first} to {last}, not Sunday.", "hinglish": "Slot note kar liya: {slot}. Kaunsa din? {first} se {last} ke beech chunein, Sunday nahi.", "hi": "स्लॉट नोट किया: {slot}। कौन सा दिन? {first} से {last} के बीच चुनें, रविवार नहीं।", "ta": "நேரம் குறிக்கப்பட்டது: {slot}. எந்த நாள்? {first} முதல் {last} வரை தேர்ந்தெடுங்கள், ஞாயிறு இல்லை."},
+ "day_out": {"en": "We can only book from {first} to {last}. Please pick a day in that range, not Sunday.", "hinglish": "Hum sirf {first} se {last} ke beech book kar sakte hain. Is range ka koi din chunein, Sunday nahi.", "hi": "हम केवल {first} से {last} के बीच बुक कर सकते हैं। इसी में से कोई दिन चुनें, रविवार नहीं।", "ta": "{first} முதல் {last} வரை மட்டுமே பதிவு செய்ய முடியும். அதற்குள் ஒரு நாளைத் தேர்ந்தெடுங்கள், ஞாயிறு இல்லை."},
+ "no_sunday": {"en": "We do not deliver on Sunday. Please pick another day from {first} to {last}.", "hinglish": "Sunday ko delivery nahi hoti. {first} se {last} ke beech koi aur din chunein.", "hi": "रविवार को डिलीवरी नहीं होती। {first} से {last} के बीच कोई और दिन चुनें।", "ta": "ஞாயிறு டெலிவரி இல்லை. {first} முதல் {last} வரை வேறு நாளைத் தேர்ந்தெடுங்கள்."},
+ "today_over": {"en": "No delivery slots are left today. Please pick a day from {first} to {last}, not Sunday.", "hinglish": "Aaj ke liye koi slot nahi bacha. {first} se {last} ke beech koi din chunein, Sunday nahi.", "hi": "आज के लिए कोई स्लॉट नहीं बचा। {first} से {last} के बीच कोई दिन चुनें, रविवार नहीं।", "ta": "இன்று டெலிவரி நேரம் எதுவும் மீதமில்லை. {first} முதல் {last} வரை ஒரு நாளைத் தேர்ந்தெடுங்கள், ஞாயிறு இல்லை."},
+ "slot_info": {"en": "We deliver in three slots: morning, afternoon and evening. Pick any day from {first} to {last}, not Sunday, and one slot.", "hinglish": "Hum teen slot mein deliver karte hain: subah, dopahar aur shaam. {first} se {last} ke beech koi din (Sunday nahi) aur ek slot chunein.", "hi": "हम तीन स्लॉट में डिलीवरी करते हैं: सुबह, दोपहर और शाम। {first} से {last} के बीच कोई दिन (रविवार नहीं) और एक स्लॉट चुनें।", "ta": "நாங்கள் மூன்று நேரங்களில் டெலிவரி செய்கிறோம்: காலை, மதியம், மாலை. {first} முதல் {last} வரை ஒரு நாள் (ஞாயிறு இல்லை), ஒரு நேரத்தைத் தேர்ந்தெடுங்கள்."},
+ "ask_pincode": {"en": "Thanks. Now please send the 6-digit pincode.", "hinglish": "Shukriya. Ab 6 digit ka pincode bhejiye.", "hi": "धन्यवाद। अब 6 अंकों का पिनकोड भेजें।", "ta": "நன்றி. இப்போது 6 இலக்கப் பின்கோடு அனுப்புங்கள்."},
+ "nudge": {"en": "Quick reminder: ", "hinglish": "Yaad dilane ke liye: ", "hi": "याद दिलाने के लिए: ", "ta": "நினைவூட்டல்: "},
+ "ask_slot": {"en": "Got it, {date}. Which time suits you: morning, afternoon or evening?", "hinglish": "Theek hai, {date}. Kaunsa time theek rahega: subah, dopahar ya shaam?", "hi": "ठीक है, {date}। कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?", "ta": "சரி, {date}. எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?"},
  "ask_address": {"en": "Please send the house number, a landmark and the pincode.", "hinglish": "Ghar number, landmark aur pincode bhejiye.", "hi": "घर नंबर, लैंडमार्क और पिनकोड भेजें।", "ta": "வீட்டு எண், அடையாள இடம், பின்கோடு அனுப்புங்கள்."},
  "bad_pincode": {"en": "We cannot use pincode {pincode}. Please send the correct 6-digit pincode.", "hinglish": "Pincode {pincode} nahi chalega. Sahi 6 digit ka pincode bhejiye.", "hi": "पिनकोड {pincode} सही नहीं है। सही 6 अंकों का पिनकोड भेजें।", "ta": "பின்கோடு {pincode} சரியில்லை. சரியான 6 இலக்கப் பின்கோடு அனுப்புங்கள்."},
  "confirm_reattempt": {"en": "Please confirm: deliver on {date}, {slot}. Yes or no?", "hinglish": "Confirm karein: delivery {date}, {slot}. Haan ya nahi?", "hi": "पुष्टि करें: डिलीवरी {date}, {slot}। हाँ या नहीं?", "ta": "உறுதிசெய்யுங்கள்: {date}, {slot} அன்று டெலிவரி. ஆம் அல்லது இல்லை?"},
@@ -49,5 +58,21 @@ T = {
 }
 
 
+SLOT_NAMES = {"morning": {"en": "morning", "hinglish": "subah", "hi": "सुबह", "ta": "காலை"},
+              "afternoon": {"en": "afternoon", "hinglish": "dopahar", "hi": "दोपहर", "ta": "மதியம்"},
+              "evening": {"en": "evening", "hinglish": "shaam", "hi": "शाम", "ta": "மாலை"}}
+
+
+def pretty_date(iso):
+    d = date.fromisoformat(iso)
+    return f"{d:%a} {d.day} {d:%b}"
+
+
 def say(key, lang, **values):
+    """Dates arrive as 2026-12-23 and slots as 'evening'; customers see 'Wed 23 Dec' and 'shaam'."""
+    for k, v in values.items():
+        if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            values[k] = pretty_date(v)
+        elif k == "slot" and v in SLOT_NAMES:
+            values[k] = SLOT_NAMES[v].get(lang, v)
     return T[key].get(lang, T[key]["en"]).format(**values)

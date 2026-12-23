@@ -1,12 +1,12 @@
 """Understanding a customer message with plain rules. No network, easy to test."""
 import re
 from difflib import get_close_matches
-from datetime import timedelta
+from datetime import date, timedelta
 
 TAMIL = re.compile(r"[\u0B80-\u0BFF]")
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
 HINGLISH = re.compile(r"\b(hai|hain|nahi|nahin|haan|kal|parso|karo|kar|bhej\w*|mein|kya|tha|thi|chahiye|"
-                      r"lunga|abhi|wapas|mat|band|shaam|subah|dopahar|aaj|ghar|bhaiya|accha|batao|ho|ke|ka|ki|ko|pe|ne|se|mujhe|meri|mera|mere|aap|aapka|yaar|bahan|bhai|paas|dena|dijiye|kijiye|kardo|karna|aana|jana|sunoo|toh|ravivar|nhi|nhin|ji)\b", re.I)
+                      r"lunga|abhi|wapas|mat|band|shaam|subah|dopahar|aaj|ghar|bhaiya|accha|batao|ho|ke|ka|ki|ko|pe|ne|se|mujhe|meri|mera|mere|aap|aapka|yaar|bahan|bhai|paas|dena|dijiye|kijiye|kardo|karna|aana|jana|sunoo|toh|ravivar|nhi|nhin|ji|sham|kaal)\b", re.I)
 
 
 def language(text: str, previous: str) -> str:
@@ -57,6 +57,10 @@ def wants_rto(t):
                   r"வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி அனுப்ப")
 
 
+def asks_hours(t):
+    return has(t, r"till when|until when|service (time|hours)|\btimings?\b|kab tak|kitne baje tak|time duration|working hours|business hours")
+
+
 def wants_prepaid(t):
     if has(t, r"(online|upi|prepaid|card)\s+(nahi|nahin|mat|na)\b|\bnot\s+(pay\s+)?(online|upi)|(don'?t|won'?t|will not)\s+(want\s+to\s+)?pay\s+online"):
         return False
@@ -88,6 +92,24 @@ def day_offset(t, today):
         re.search(r"\b(?:in|after)\s+(\d|one|two|three)\s+(days?)\b", t, re.I)
     if count:
         return NUMBERS[count.group(1).lower()]
+    if len(t) < 40 and not re.search(r"\d{6}", t):          # not an address: it has no pincode and is short
+        found = re.search(r"(?<!\d)(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?!\d)", t)
+        if found:
+            d, m, y = int(found.group(1)), int(found.group(2)), found.group(3)
+            year = (int(y) + 2000 if y and len(y) == 2 else int(y)) if y else today.year
+            try:
+                target = date(year, m, d)
+                if not y and target < today:
+                    target = date(year + 1, m, d)
+                return (target - today).days if target >= today else 99
+            except ValueError:
+                pass
+        ko = re.search(r"(?<!\d)(\d{1,2})\s*(?:st|nd|rd|th)?\s*ko\b|\bon\s+(\d{1,2})(?:st|nd|rd|th)\b", t, re.I)
+        if ko:
+            wanted = int(ko.group(1) or ko.group(2))
+            for ahead in range(0, 32):
+                if (today + timedelta(days=ahead)).day == wanted:
+                    return ahead
     # A date of the month needs a clear marker, so "2nd Cross" in an address is not a date.
     dated = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:tarikh|tareekh|तारीख|தேதி|dec\b|december|jan\b|january)", t, re.I) \
         or re.search(r"\b(?:on the|dec|december|jan|january)\s+(\d{1,2})(?:st|nd|rd|th)?\b", t, re.I)
@@ -98,7 +120,7 @@ def day_offset(t, today):
                 return ahead
     if has(t, r"day after tomorrow|\bparso|परसों|நாளை மறுநாள்"):
         return 2
-    if has(t, r"tomorrow|\btmrw\b|\bkal\b|कल|நாளை"):
+    if has(t, r"tomorrow|\btmrw\b|\bka+l\b|कल|நாளை"):
         return 1
     if has(t, r"\btoday\b|\baaj\b|आज|இன்று"):
         return 0
@@ -110,6 +132,10 @@ def day_offset(t, today):
         if close:
             return (FULL_DAYS.index(close[0]) - today.weekday()) % 7
     return None
+
+
+SLOT_WORDS = {"morning": "morning", "afternoon": "afternoon", "evening": "evening", "subah": "morning",
+              "dopahar": "afternoon", "shaam": "evening", "sham": "evening"}
 
 
 def slot(t):
@@ -124,17 +150,21 @@ def slot(t):
         if unit == "am" or (unit != "pm" and 8 <= int(clock.group(1)) <= 11):
             return "morning"
         return "afternoon" if hour < 4 else "evening"
+    for word in re.findall(r"[a-z]{4,}", t.lower()):          # typos like "even", "mornin", "evning"
+        close = get_close_matches(word, SLOT_WORDS, n=1, cutoff=0.72)
+        if close:
+            return SLOT_WORDS[close[0]]
     return None
 
 
 def is_no(t):
-    return has(t, NEGATED) or has(t, r"^\W*(no|nope|nah+|nahi|nahin|nhi|nhin|na|galat|wrong|not)\b|^\W*(नहीं|गलत|இல்லை|வேண்டாம்)|"
+    return has(t, NEGATED) or has(t, r"^\W*(no|nope|nah+|n|nahi|nahin|nhi|nhin|na|galat|wrong|not)\b|^\W*(नहीं|गलत|இல்லை|வேண்டாம்)|"
                   r"not (correct|right|ok)|that'?s wrong|(sahi|theek|thik) nahi|सही नहीं|ठीक नहीं|சரியில்லை")
 
 
 def is_yes(t):
     return not is_no(t) and has(
-        t, r"^\W*(yes|yeah|yep|yup|yea|ya|y|sure|done|correct|ok|okay|haan|han|ha|ji|sahi|theek|thik|bilkul|confirm)\b|"
+        t, r"^\W*(yes|yeah|yep|yup|yea|ya|y|sure|you got it|got it|go ahead|do it|kar\s?do|kardo|chalega|chalo|done|correct|ok|okay|haan|han|ha|ji|sahi|theek|thik|bilkul|confirm)\b|"
            r"^\s*👍|हाँ|हां|सही है|ठीक है|ஆம்|^\W*சரி")
 
 

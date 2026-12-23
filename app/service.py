@@ -219,10 +219,7 @@ async def tick():
             last = conv["last_bot_at"]
             if last.tzinfo is None:            # SQLite drops the timezone
                 last = last.replace(tzinfo=timezone.utc)
-            with engine.begin() as db:
-                replied = db.execute(select(events.c.id).where(
-                    events.c.conversation_id == conv["id"], events.c.kind == "customer")).first()
-            if replied or conv["state"] != "open" or is_opted_out(conv["tenant"], conv["phone_hash"]):
+            if conv["state"] not in ("open", "confirming") or is_opted_out(conv["tenant"], conv["phone_hash"]):
                 continue
             remaining = True
             if now() - last < timedelta(minutes=config.REMIND_AFTER_MIN):
@@ -233,6 +230,8 @@ async def tick():
             else:
                 conv["data"] = {**conv["data"], "reminded": True}
                 conv["last_bot_at"] = now()
-                log(conv["id"], "bot", say(f"open_{conv['reason']}", conv["language"], brand=conv["data"]["brand"]))
+                stamp = datetime.now(IST)
+                log(conv["id"], "bot", agent.followup(conv, stamp.date(), stamp.hour)
+                    or say(f"open_{conv['reason']}", conv["language"], brand=conv["data"]["brand"]))
             save(conv)
     return remaining

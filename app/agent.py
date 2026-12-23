@@ -3,6 +3,7 @@ what (if anything) to write. It does no network or database work, so it is easy 
 
 States: open -> confirming -> resolved, or closed / opted_out / human.
 """
+import re
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -24,13 +25,53 @@ def confirm(conv, name, payload):
     return Turn([say(f"confirm_{name}", conv["language"], **values)])
 
 
-SLOT_ENDS = {"morning": 12, "afternoon": 16, "evening": 20}     # hour (IST) when each slot is over
+SLOT_ENDS = {"morning": 12, "afternoon": 16, "evening": 20}     # hour (IST) when each slot is over. Our assumption.
+
+
+def window(today, hour=0):
+    """The days we can book. Once today's last slot is over, the window starts tomorrow."""
+    start = 1 if hour >= max(SLOT_ENDS.values()) else 0
+    return {"first": (today + timedelta(days=start)).isoformat(), "last": (today + timedelta(days=3)).isoformat()}
+
+
+def prompt_for(conv, today, hour=0):
+    """The question that fits where the chat has got to, so we never ask for something already given."""
+    lang, data = conv["language"], conv["data"]
+    parts, addr = data.get("slot_parts", {}), data.get("address") or {}
+    if addr.get("line1") and not addr.get("pincode"):
+        return say("ask_pincode", lang)
+    if addr and not addr.get("line1"):
+        return say("ask_address", lang)
+    if parts.get("date") and not parts.get("slot"):
+        return say("ask_slot", lang, date=parts["date"])
+    if parts.get("slot") and not parts.get("date"):
+        return say("ask_day_slot", lang, slot=parts["slot"], **window(today, hour))
+    if conv["reason"] == "ADDRESS_ISSUE":
+        return say("ask_address", lang)
+    return say("ask_day", lang, **window(today, hour))
+
+
+def followup(conv, today, hour=0):
+    """Text for a reminder: carries on from where the chat stopped. None means use the opening message."""
+    data, lang = conv["data"], conv["language"]
+    if conv["state"] == "confirming" and data.get("pending"):
+        name, payload = data["pending"]
+        values = dict(payload)
+        values.setdefault("landmark", "-")
+        return say("nudge", lang) + say(f"confirm_{name}", lang, **values)
+    if data.get("slot_parts") or data.get("address"):
+        return say("nudge", lang) + prompt_for(conv, today, hour)
+    return None
 
 
 def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
     """conv is a dict: state, language, reason, data. It is updated in place.
     hour is the current IST hour; it stops us booking a slot that has already passed today."""
-    conv["language"] = lang = nlu.language(text, conv["language"])
+    previous = conv["language"]
+    conv["language"] = lang = nlu.language(text, previous)
+    if (conv["state"] == "confirming" and previous == "hinglish" and lang == "en"
+            and len(text.split()) <= 4 and text.isascii()):
+        conv["language"] = lang = previous          # "you got it" is not a switch to English
     data = conv["data"]
     if lang not in data.get("languages", [lang]):       # brand does not offer this language
         conv["language"] = lang = "en"
@@ -69,12 +110,13 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
             data.pop("pending", None)
             data.pop("slot_parts", None)
             data.pop("address", None)
-            key = "ask_address" if conv["reason"] == "ADDRESS_ISSUE" else "ask_day"
-            return Turn([say(key, lang)])
+            return Turn([prompt_for(conv, today, hour)])
 
-    prompt = {"ADDRESS_ISSUE": "ask_address"}.get(conv["reason"], "ask_day")
+    win = window(today, hour)
     if nlu.is_off_topic(text) and when is None and pin is None:     # "aaj match kaun jeeta" is not "today"
-        return Turn([say("redirect", lang) + say(prompt, lang)])
+        return Turn([say("redirect", lang) + prompt_for(conv, today, hour)])
+    if nlu.asks_hours(text) and day is None and when is None and pin is None:
+        return Turn([say("slot_info", lang, **win)])
 
     if nlu.wants_rto(text):
         return confirm(conv, "rto", {"reason": "customer asked to return"})
@@ -82,8 +124,9 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         return confirm(conv, "prepaid", {})
 
     # Address: collected over one or more messages.
-    found = nlu.address(text) if (pin and len(text) > 20) or conv["reason"] == "ADDRESS_ISSUE" else {}
-    if pin or (found and conv["reason"] == "ADDRESS_ISSUE" and day is None):
+    house = len(text) > 25 and re.search(r"\b(flat|house|plot|h\.?\s?no)\b", text, re.I)
+    found = nlu.address(text) if (pin and len(text) > 20) or conv["reason"] == "ADDRESS_ISSUE" or house else {}
+    if pin or (found and (conv["reason"] == "ADDRESS_ISSUE" or house) and day is None):
         addr = data.setdefault("address", {})
         addr.update({k: v for k, v in found.items() if v})
         if pin:
@@ -95,24 +138,28 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         if addr.get("line1") and addr.get("pincode"):
             return confirm(conv, "address", addr)
         conv["state"] = "open"
-        return Turn([say("ask_address", lang)])
+        return Turn([prompt_for(conv, today, hour)])
 
     # New delivery slot: day and time may come in separate messages.
     if day is not None or when:
         parts = data.setdefault("slot_parts", {})
         if day is not None:
             date = today + timedelta(days=day)
-            if day > 3 or date.weekday() == 6:
+            if date.weekday() == 6 and day >= 0:
                 parts.pop("date", None)
-                return Turn([say("ask_day", lang)])
+                return Turn([say("no_sunday", lang, **win)])
+            if day > 3 or day < 0:
+                parts.pop("date", None)
+                return Turn([say("day_out", lang, **win)])
+            if day == 0 and hour >= max(SLOT_ENDS.values()):
+                parts.pop("date", None)
+                return Turn([say("today_over", lang, **win)])
             parts["date"] = date.isoformat()
         if when:
             parts["slot"] = when
         conv["state"] = "open"
-        if "date" not in parts:
-            return Turn([say("ask_day", lang)])
-        if "slot" not in parts:
-            return Turn([say("ask_slot", lang)])
+        if "date" not in parts or "slot" not in parts:
+            return Turn([prompt_for(conv, today, hour)])
         if parts["date"] == today.isoformat() and SLOT_ENDS[parts["slot"]] <= hour:
             parts.pop("slot")
             return Turn([say("slot_passed", lang)])
@@ -124,4 +171,4 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         return Turn([say("handoff", lang)])
     if conv["state"] == "confirming" and data.get("pending"):      # repeat the question we are waiting on
         return confirm(conv, *data["pending"])
-    return Turn([say(prompt, lang)])
+    return Turn([prompt_for(conv, today, hour)])
