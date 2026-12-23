@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 
 from app import brands, config, guard, service, voice
+from app.security import digest
 from app.db import conversations, engine, events, writes
 from app.tms import TMSError, TMSUnavailable
 
@@ -35,18 +36,24 @@ async def worker():
         await asyncio.sleep(60)
 
 
+async def poll_once():
+    """Start chats for new NDRs, but never more than POLL_LIMIT chats in total (survives restarts)."""
+    tenant = digest(config.TMS_API_KEY)
+    async for ndr in service.client_for(config.TMS_API_KEY).open_ndrs():
+        with engine.begin() as db:
+            total = db.execute(select(func.count()).select_from(conversations)
+                               .where(conversations.c.tenant == tenant)).scalar()
+            known = db.execute(select(conversations.c.id).where(conversations.c.awb == ndr["awb"])).first()
+        if total >= config.POLL_LIMIT:               # never blast 2,000 people
+            return
+        if not known:
+            await service.start(ndr["awb"], config.TMS_API_KEY)
+
+
 async def poller():
-    seen = set()
     while True:
         try:
-            async for ndr in service.client_for(config.TMS_API_KEY).open_ndrs():
-                with engine.begin() as db:
-                    known = db.execute(select(conversations.c.id).where(conversations.c.awb == ndr["awb"])).first()
-                if not known and ndr["awb"] not in seen:
-                    seen.add(ndr["awb"])
-                    await service.start(ndr["awb"], config.TMS_API_KEY)
-                if len(seen) >= config.POLL_LIMIT:   # never blast 2,000 people
-                    return
+            await poll_once()
         except Exception as e:
             log.error("poll failed: %s", type(e).__name__)
         await asyncio.sleep(300)
@@ -207,7 +214,7 @@ def ops(request: Request, c: HTTPBasicCredentials = Depends(basic)):
     return c.username
 
 
-@app.get("/", dependencies=[Depends(ops)])
+@app.get("/console", dependencies=[Depends(ops)])
 def console_page():
     return FileResponse(STATIC / "console.html")
 
@@ -276,6 +283,22 @@ async def call_customer(conv_id: str, body: Call):
 
 def pct(part, whole):
     return round(100 * part / whole, 1) if whole else 0
+
+
+@app.get("/")
+def home():
+    return FileResponse(STATIC / "landing.html")
+
+
+@app.get("/ui.css")
+def ui_css():
+    return FileResponse(STATIC / "ui.css", media_type="text/css")
+
+
+@app.get("/api/public")
+def public_info():
+    """Only what the landing page shows. No secrets, no data."""
+    return {"product": config.PRODUCT_NAME, "tagline": config.PRODUCT_TAGLINE, "accent": brands.safe_color(config.ACCENT)}
 
 
 @app.get("/report", dependencies=[Depends(ops)])

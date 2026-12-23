@@ -1,56 +1,125 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Redeliver console</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Console</title><link rel="stylesheet" href="/ui.css">
 <style>
-:root{--ink:#14213d;--mute:#667085;--line:#e4e7ec;--bg:#f6f7f9;--brand:#0f766e}
-*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:var(--ink);background:var(--bg)}
-header{background:var(--ink);color:#fff;padding:14px 24px;font-size:18px;font-weight:700;display:flex;align-items:baseline}header a{margin-left:auto;color:#fff;font-size:14px;font-weight:400}header small{font-weight:400;opacity:.7;margin-left:10px;font-size:13px}
-.wrap{padding:20px 24px}#m{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}.card b{display:block;font-size:26px}.card span{color:var(--mute)}
-.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}select,input,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
-button{background:var(--brand);color:#fff;border-color:var(--brand);cursor:pointer}
-main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:65vh}
-table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:500}tr[data-id]{cursor:pointer}tr.on{background:#ecfdf5}
-.tag{padding:2px 8px;border-radius:99px;background:#eef2f6}.resolved{background:#d1fadf}.human{background:#fee4a6}.confirming{background:#dbeafe}.opted_out,.closed{background:#fee2e2}
-.e{margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--bg);white-space:pre-wrap;width:fit-content;max-width:85%}.customer{margin-left:auto;background:#d9fdd3}.ops{background:#dbeafe}.write,.system{margin:6px auto;background:none;color:var(--mute);font-size:12px}
+#stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.stat { padding: 0.8rem 1rem; } .stat b { display: block; font-size: 1.6rem; line-height: 1.2; } .stat span { color: var(--mute); font-size: 0.85rem; }
+#bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; } #bar input { flex: 1 1 10rem; } #bar select { flex: 0 1 11rem; }
+#main { display: grid; grid-template-columns: minmax(18rem, 5fr) 7fr; gap: 1rem; align-items: start; }
+#list, #detail { height: min(70vh, 46rem); min-height: 22rem; display: flex; flex-direction: column; overflow: hidden; }
+#rows { overflow: auto; flex: 1; }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.5rem; padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row:hover, .row.on { background: var(--soft); } .row b { font-size: 0.95rem; word-break: break-all; } .row small { color: var(--mute); grid-column: 1 / -1; }
+#empty { padding: 2rem 1rem; text-align: center; color: var(--mute); }
+#head { padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+#head b { word-break: break-all; } #back { display: none; } #head .sp { margin-left: auto; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+#log { flex: 1; overflow: auto; padding: 1rem; } #log .none { text-align: center; color: var(--mute); margin-top: 3rem; }
+.m { max-width: min(85%, 32rem); margin: 0.4rem 0; padding: 0.5rem 0.8rem; border-radius: 0.9rem; background: var(--them); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.m.customer { margin-left: auto; background: var(--me); border-color: transparent; } .m.ops { background: var(--ops); border-color: transparent; }
+.m small { display: block; color: var(--mute); font-size: 0.72rem; margin-top: 0.15rem; }
+.sys { text-align: center; color: var(--mute); font-size: 0.8rem; margin: 0.6rem 0; }
+#compose { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--line); } #compose input { flex: 1; }
+#updated { color: var(--mute); font-size: 0.8rem; margin: 0.5rem 0 0; text-align: right; }
+@media (max-width: 52rem) {
+  #main { grid-template-columns: 1fr; } #list, #detail { height: calc(100dvh - 15rem); min-height: 24rem; }
+  #detail { display: none; } body.open #detail { display: flex; } body.open #list, body.open #stats, body.open #bar, body.open #updated { display: none; } #back { display: inline-block; }
+  body.open #detail { height: calc(100dvh - 6rem); }
+}
 </style>
-<header><span id="product">Redeliver</span><small id="tagline">Failed delivery recovery</small><a href="/report">Report</a></header>
-<div class="wrap"><div id="m"></div>
-<div class="bar"><select id="state"><option value="">All states<option>open<option>confirming<option>resolved<option>human<option>closed<option>opted_out</select>
-<select id="reason"><option value="">All reasons<option>CUSTOMER_NOT_REACHABLE<option>ADDRESS_ISSUE<option>FUTURE_DELIVERY_REQUESTED<option>CUSTOMER_REFUSED<option>COD_NOT_READY</select>
-<input id="awb" placeholder="AWB number"><button id="go">Start conversation</button></div>
-<main><section><table><thead><tr><th>Shipment<th>Reason<th>Language<th>State</tr></thead><tbody id="list"></tbody></table></section>
-<section><div id="links">Select a shipment to see the chat.</div><div id="view"></div><div class="bar"><button id="take">Take over</button><button id="call" hidden>Call</button><input id="reply" placeholder="Reply as ops"><button id="send">Send</button></div></section></main></div>
+<nav class="nav"><b id="product">Redeliver</b><small id="tagline">Failed delivery recovery</small>
+  <span class="links"><a href="/">Home</a><a href="/console" aria-current="page">Console</a><a href="/report">Report</a></span></nav>
+<main class="wrap">
+  <div id="stats"></div>
+  <div id="bar">
+    <select id="state" aria-label="State"><option value="">All states</option><option>open</option><option>confirming</option><option>resolved</option><option>human</option><option>closed</option><option>opted_out</option></select>
+    <select id="reason" aria-label="Reason"><option value="">All reasons</option><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>CUSTOMER_REFUSED</option><option>FUTURE_DELIVERY_REQUESTED</option><option>COD_NOT_READY</option></select>
+    <input id="awb" placeholder="AWB number" aria-label="AWB number" autocomplete="off"><button id="start">Start conversation</button>
+  </div>
+  <div id="main">
+    <section id="list" class="card"><div id="rows"></div></section>
+    <section id="detail" class="card">
+      <div id="head"><button id="back" class="ghost">Back</button><b id="title">Select a shipment</b><span id="chip"></span>
+        <span class="sp"><button id="open" class="ghost" hidden>Open customer chat</button><button id="call" class="ghost" hidden>Call</button><button id="take" hidden>Take over</button></span></div>
+      <div id="log"><p class="none">Pick a shipment on the left to see the chat.</p></div>
+      <form id="compose"><input id="msg" placeholder="Reply as ops" aria-label="Reply as ops" autocomplete="off" disabled><button id="send" disabled>Send</button></form>
+    </section>
+  </div>
+  <p id="updated"></p>
+</main>
 <script>
 const $ = id => document.getElementById(id);
-let current = null;
-const api = async (path, opts) => { const r = await fetch("/api/ops/" + path, opts); if (!r.ok) { alert(await r.text()); throw r; } return r.json(); };
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
-const names = {contacted: "Contacted", resolved: "Resolved", rescued: "Rescued", rescued_pct: "Rescued %", median_minutes_to_resolve: "Median minutes to resolve", est_cost_per_rescue_inr: "Est. cost per rescue (₹)"};
-const nice = s => s.replaceAll("_", " ").toLowerCase();
+const nice = s => String(s).replaceAll("_", " ").toLowerCase();
+const clock = iso => { try { return new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); } catch { return ""; } };
+let current = null, currentState = null, canCall = false;
+function toast(text) { const t = el("div", text, "toast"); document.body.append(t); setTimeout(() => t.remove(), 3500); }
+async function api(path, opts) {
+  const r = await fetch("/api/ops/" + path, opts);
+  if (r.status === 401) { location.href = "/console"; return null; }
+  if (!r.ok) { toast((await r.json().catch(() => ({}))).detail || "Something went wrong (" + r.status + ")"); return null; }
+  return r.json();
+}
+const post = (path, body) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+function stat(value, label) { const c = el("div", undefined, "stat card"); c.append(el("b", value), el("span", label)); return c; }
+async function metrics() {
+  const m = await api("metrics"); if (!m) return;
+  $("stats").replaceChildren(stat(m.contacted, "Contacted"), stat(m.resolved, "Resolved"), stat(m.rescued, "Rescued"),
+    stat(m.rescued_pct + "%", "Rescued of contacted"), stat(m.median_minutes_to_resolve === null ? "-" : m.median_minutes_to_resolve < 1 ? "<1" : m.median_minutes_to_resolve, "Median minutes to resolve"),
+    stat(m.est_cost_per_rescue_inr === null || m.est_cost_per_rescue_inr === undefined ? "-" : "₹" + m.est_cost_per_rescue_inr, "Est. cost per rescue"));
+}
 async function refresh() {
-  const m = await api("metrics");
-  $("m").replaceChildren(...Object.entries(m).map(([k, v]) => { const c = el("div", undefined, "card"); c.append(el("b", v ?? "-"), el("span", names[k] || k)); return c; }));
-  const rows = await api(`conversations?state=${$("state").value}&reason=${$("reason").value}`);
-  $("list").replaceChildren(...rows.map(c => {
-    const tr = el("tr", undefined, c.id === current ? "on" : ""); tr.dataset.id = c.id;
-    const state = el("td"); state.append(el("span", nice(c.state), "tag " + c.state));
-    tr.append(el("td", c.awb), el("td", nice(c.reason)), el("td", c.language), state);
-    tr.onclick = () => { current = c.id; refresh(); }; return tr; }));
-  if (current) show();
+  const q = new URLSearchParams({state: $("state").value, reason: $("reason").value});
+  const rows = await api("conversations?" + q); if (!rows) return;
+  if (!rows.length) { const e = el("div", "No conversations match. Type an AWB above to start one.", undefined); e.id = "empty"; $("rows").replaceChildren(e); }
+  else $("rows").replaceChildren(...rows.map(c => {
+    const r = el("div", undefined, "row" + (c.id === current ? " on" : "")); r.tabIndex = 0;
+    const open = () => select(c);
+    r.onclick = open; r.onkeydown = e => { if (e.key === "Enter") open(); };
+    const chip = el("span", nice(c.state), "chip " + c.state);
+    r.append(el("b", c.awb), chip, el("small", `${nice(c.reason)} · ${c.language}`)); return r;
+  }));
+  $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
 }
-async function show() {
-  const list = await api(`conversations/${current}`);
-  const a = el("a", "Open customer chat"); a.href = `/chat/${current}`; a.target = "_blank"; $("links").replaceChildren(a);
-  $("view").replaceChildren(...list.map(e => el("div", e.text, "e " + e.kind)));
+function select(c) {
+  current = c.id; currentState = c.state; document.body.classList.add("open");
+  $("title").textContent = c.awb; $("chip").className = "chip " + c.state; $("chip").textContent = nice(c.state);
+  $("open").hidden = false; $("take").hidden = false; $("call").hidden = !canCall; $("open").onclick = () => window.open("/chat/" + c.id, "_blank");
+  const human = c.state === "human"; $("msg").disabled = $("send").disabled = !human; $("take").hidden = human;
+  $("msg").placeholder = human ? "Reply as ops" : "Take over to reply"; load(); refresh();
 }
-$("take").onclick = async () => { if (!current) return; await api(`conversations/${current}/takeover`, {method: "POST"}); refresh(); };
-$("send").onclick = async () => { if (!current || !$("reply").value) return; await api(`conversations/${current}/messages`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: $("reply").value})}); $("reply").value = ""; show(); };
-$("go").onclick = async () => { current = (await api(`start/${$("awb").value.trim()}`, {method: "POST"})).conversation_id; refresh(); };
+async function load() {
+  if (!current) return;
+  const list = await api("conversations/" + current); if (!list) return;
+  const box = $("log"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.replaceChildren(...list.map(e => {
+    if (e.kind === "system" || e.kind === "write" || e.kind === "llm") return el("div", `${e.text} · ${clock(e.at)}`, "sys");
+    const m = el("div", e.text, "m " + e.kind); m.append(el("small", `${e.kind === "bot" ? "Agent" : e.kind === "ops" ? "Ops" : "Customer"} · ${clock(e.at)}`)); return m;
+  }));
+  if (atBottom) box.scrollTop = box.scrollHeight;
+}
+$("take").onclick = async () => {
+  if (!current || !await post(`conversations/${current}/takeover`)) return;
+  toast("You are now handling this chat"); select({id: current, awb: $("title").textContent, state: "human"});
+};
+$("compose").onsubmit = async e => {
+  e.preventDefault(); const text = $("msg").value.trim(); if (!text || !current) return;
+  $("msg").value = ""; await post(`conversations/${current}/messages`, {text}); load();
+};
 $("call").onclick = async () => {
   const to = current && prompt("Customer phone number with country code, for example +919876543210");
-  if (to) { await api(`conversations/${current}/call`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({to: to.trim()})}); alert("Calling now"); }
+  if (to && await post(`conversations/${current}/call`, {to: to.trim()})) toast("Calling now");
 };
+$("back").onclick = () => document.body.classList.remove("open");
+$("start").onclick = async () => {
+  const awb = $("awb").value.trim(); if (!awb) return toast("Type an AWB number first");
+  const r = await post("start/" + encodeURIComponent(awb)); if (!r) return;
+  $("awb").value = ""; await refresh(); toast("Conversation started"); metrics();
+  select({id: r.conversation_id, awb, state: "open"});
+};
+$("awb").onkeydown = e => { if (e.key === "Enter") $("start").click(); };
 $("state").onchange = $("reason").onchange = refresh;
-api("config").then(c => { $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.title = c.product + " console"; $("call").hidden = !c.calls; document.documentElement.style.setProperty("--brand", c.accent); });
-refresh(); setInterval(refresh, 5000);
+fetch("/api/ops/config").then(r => r.json()).then(c => {
+  $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.title = c.product + " console";
+  document.documentElement.style.setProperty("--brand", c.accent); canCall = c.calls;
+});
+metrics(); refresh(); setInterval(() => { refresh(); load(); metrics(); }, 5000);
 </script>

@@ -1,20 +1,56 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Delivery chat</title>
-<style>:root{--c:#0f766e}body{margin:0;font:16px system-ui;background:#e5ddd5;display:flex;flex-direction:column;height:100vh}
-#top{background:var(--c);color:#fff;padding:14px 16px;font-weight:600}
-#log{flex:1;overflow:auto;padding:16px}.m{max-width:75%;margin:6px 0;padding:8px 12px;border-radius:8px;background:#fff;width:fit-content;white-space:pre-wrap}
-.customer{margin-left:auto;background:#dcf8c6}.ops{background:#dbeafe}form{display:flex;gap:8px;padding:8px}input{flex:1;padding:10px;font:inherit}
-select{font:inherit}#mic.on{background:#b91c1c}button{background:var(--c);color:#fff;border:0;border-radius:8px;padding:0 16px;font:inherit}</style>
-<div id="top">Delivery chat</div><div id="log"></div><form><input id="t" autocomplete="off" placeholder="Message"><select id="vl" title="Language"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select><button type="button" id="mic" title="Talk instead of typing">Speak</button><button>Send</button></form>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Delivery chat</title><link rel="stylesheet" href="/ui.css">
+<style>
+body { height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
+#top { background: var(--brand); color: var(--brand-ink); padding: 0.7rem 1rem; padding-top: max(0.7rem, env(safe-area-inset-top)); display: flex; align-items: center; gap: 0.7rem; }
+#dot { width: 2.4rem; height: 2.4rem; border-radius: 50%; background: rgba(255, 255, 255, .22); display: grid; place-items: center; font-weight: 700; }
+#top b { display: block; line-height: 1.2; } #top small { opacity: .85; }
+#top select { margin-left: auto; background: rgba(255, 255, 255, .18); color: inherit; border-color: transparent; min-height: 2.25rem; padding: 0.3rem 0.5rem; }
+#top select option { color: #14213d; }
+#log { flex: 1; overflow: auto; padding: 1rem; max-width: 46rem; width: 100%; margin: 0 auto; scroll-behavior: smooth; }
+.m { max-width: 85%; width: fit-content; margin: 0.35rem 0; padding: 0.55rem 0.8rem; border-radius: 1rem 1rem 1rem 0.25rem; background: var(--them); box-shadow: var(--shadow); white-space: pre-wrap; overflow-wrap: anywhere; }
+.m.customer { margin-left: auto; background: var(--me); border-radius: 1rem 1rem 0.25rem 1rem; } .m.ops { background: var(--ops); }
+.m small { display: block; text-align: right; color: var(--mute); font-size: 0.7rem; margin-top: 0.1rem; }
+.note { text-align: center; color: var(--mute); font-size: 0.85rem; margin: 0.8rem 0; }
+#dock { background: var(--card); border-top: 1px solid var(--line); padding: 0.5rem 0.75rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+#dock > * { max-width: 46rem; margin-inline: auto; }
+#chips { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: none; }
+#chips button { flex: none; background: var(--soft); color: var(--ink); font-weight: 500; border-radius: 99px; min-height: 2.25rem; padding: 0.3rem 0.9rem; }
+form { display: flex; gap: 0.4rem; } form input { flex: 1; font-size: 1rem; border-radius: 99px; padding-inline: 1rem; }
+#mic.on { background: #b91c1c; } form button { border-radius: 99px; }
+#gone { display: none; margin: auto; padding: 2rem; text-align: center; max-width: 24rem; } #gone h2 { margin: 0 0 0.5rem; }
+body.gone #log, body.gone #dock { display: none; } body.gone #gone { display: block; }
+</style>
+<div id="top"><span id="dot">D</span><div><b id="name">Delivery chat</b><small>Delivery assistant</small></div>
+  <select id="vl" title="Language" aria-label="Language"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select></div>
+<div id="log" aria-live="polite"></div>
+<div id="gone" class="card"><h2 id="goneTitle">This link has expired</h2><p class="muted" id="goneText">Chat links work for 72 hours. Please wait for a new message from us.</p></div>
+<div id="dock"><div id="chips"></div>
+  <form><input id="t" autocomplete="off" placeholder="Type a message" aria-label="Message"><button type="button" id="mic" title="Talk instead of typing">Speak</button><button>Send</button></form></div>
 <script>
-const id = location.pathname.split("/").pop(), box = document.getElementById("log"), input = document.getElementById("t");
+const id = location.pathname.split("/").pop(), box = document.getElementById("log"), input = document.getElementById("t"), sel = document.getElementById("vl");
+const CHIPS = {
+  en: ["Tomorrow morning", "Tomorrow evening", "Yes", "No", "Pay online", "STOP"],
+  hinglish: ["Kal subah", "Kal shaam", "Haan", "Nahi", "Online pay karunga", "STOP"],
+  hi: ["कल सुबह", "कल शाम", "हाँ", "नहीं", "ऑनलाइन भुगतान", "STOP"],
+  ta: ["நாளை காலை", "நாளை மாலை", "ஆம்", "இல்லை", "ஆன்லைன் கட்டணம்", "STOP"]};
+const VOICE = {en: "en-IN", hinglish: "hi-IN", hi: "hi-IN", ta: "ta-IN"}, lang = () => VOICE[sel.value];
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById("mic");
 let shown = 0, voiceOn = false;
-const VOICE = {en: "en-IN", hinglish: "hi-IN", hi: "hi-IN", ta: "ta-IN"}, lang = () => VOICE[document.getElementById("vl").value], SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const clock = iso => { try { return new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); } catch { return ""; } };
+function gone(status) {
+  document.body.classList.add("gone");
+  if (status === 404) { document.getElementById("goneTitle").textContent = "We could not find this chat"; document.getElementById("goneText").textContent = "The link may be incomplete. Please use the link from our message."; }
+}
+function chips() {
+  document.getElementById("chips").replaceChildren(...CHIPS[sel.value].map(text => {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.onclick = () => send(text); return b;
+  }));
+}
 function speak(text) {
   if (!window.speechSynthesis) return;
   const u = new SpeechSynthesisUtterance(text); u.lang = lang(); speechSynthesis.speak(u);
 }
-const mic = document.getElementById("mic");
 if (!SR) mic.style.display = "none";
 else mic.onclick = () => {
   voiceOn = true;                       // after the first tap, replies are also read aloud
@@ -25,27 +61,32 @@ else mic.onclick = () => {
   r.onerror = () => { r.onend(); };
   r.start();
 };
-fetch(`/api/chat/${id}/info`).then(r => r.ok ? r.json() : null).then(i => {
-  if (!i) return; document.getElementById("top").textContent = i.name; document.title = i.name + " delivery chat";
-  document.documentElement.style.setProperty("--c", i.color);
-  const sel = document.getElementById("vl");
+fetch(`/api/chat/${id}/info`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(i => {
+  document.getElementById("name").textContent = i.name; document.getElementById("dot").textContent = i.name[0]; document.title = i.name + " delivery chat";
+  document.documentElement.style.setProperty("--brand", i.color);
   for (const o of [...sel.options]) o.hidden = !i.languages.includes(o.value);
-  sel.value = i.language;
-  sel.onchange = () => fetch(`/api/chat/${id}/language`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({lang: sel.value})});
-});
+  sel.value = i.language; chips();
+  sel.onchange = () => { chips(); fetch(`/api/chat/${id}/language`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({lang: sel.value})}); };
+}).catch(gone);
 async function load() {
-  const list = await (await fetch(`/api/chat/${id}`)).json();
+  const r = await fetch(`/api/chat/${id}`);
+  if (!r.ok) return gone(r.status);
+  const list = await r.json();
   for (const e of list.slice(shown)) {
-    const d = document.createElement("div"); d.className = "m " + e.kind; d.textContent = e.text; box.append(d);
+    const d = document.createElement("div"); d.className = "m " + e.kind; d.append(document.createTextNode(e.text));
+    const t = document.createElement("small"); t.textContent = clock(e.at); d.append(t); box.append(d);
     if (voiceOn && e.kind !== "customer") speak(e.text);
   }
   if (list.length > shown) box.scrollTop = box.scrollHeight;
   shown = list.length;
 }
-document.querySelector("form").onsubmit = async ev => {
-  ev.preventDefault(); const text = input.value.trim(); if (!text) return; input.value = "";
-  await fetch(`/api/chat/${id}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+async function send(text) {
+  text = text.trim(); if (!text) return; input.value = "";
+  const r = await fetch(`/api/chat/${id}`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text})});
+  if (r.status === 429) { const n = document.createElement("div"); n.className = "note"; n.textContent = "Too many messages. Please wait a minute."; box.append(n); box.scrollTop = box.scrollHeight; }
+  else if (r.status === 404 || r.status === 410) return gone(r.status);
   load();
-};
-load(); setInterval(load, 4000);
+}
+document.querySelector("form").onsubmit = ev => { ev.preventDefault(); send(input.value); };
+chips(); load(); setInterval(load, 4000);
 </script>

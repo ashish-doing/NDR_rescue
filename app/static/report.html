@@ -1,25 +1,22 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Report</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Report</title><link rel="stylesheet" href="/ui.css">
 <style>
-:root{--ink:#14213d;--mute:#667085;--line:#e4e7ec;--bg:#f6f7f9;--brand:#0f766e}
-*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:var(--ink);background:var(--bg)}
-header{background:var(--ink);color:#fff;padding:14px 24px;font-size:18px;font-weight:700;display:flex;align-items:baseline}header a{margin-left:auto;color:#fff;font-size:14px;font-weight:400}
-.wrap{padding:20px 24px;max-width:1100px;margin:auto}#top{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}.card b{display:block;font-size:26px}.card span{color:var(--mute)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
-section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}h2{font-size:14px;margin:0 0 10px;color:var(--mute);font-weight:600}
-.row{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:6px 0}.track{background:#eef2f6;border-radius:99px;height:10px;overflow:hidden}
-.fill{background:var(--brand);height:100%}.num{text-align:right;color:var(--mute);font-size:13px}.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.note{color:var(--mute);margin:16px 0 0;font-size:13px}
+#top{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.75rem;margin-bottom:1rem}
+.stat{padding:.8rem 1rem}.stat b{display:block;font-size:1.6rem;line-height:1.2}.stat span{color:var(--mute);font-size:.85rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1rem}
+section{padding:1rem}h2{font-size:.95rem;margin:0 0 .7rem;color:var(--mute);font-weight:600}
+.row{display:grid;grid-template-columns:minmax(6rem,9rem) 1fr auto;gap:.6rem;align-items:center;margin:.5rem 0}.track{background:var(--soft);border-radius:99px;height:.6rem;overflow:hidden}
+.fill{background:var(--brand);height:100%;min-width:2px}.num{color:var(--mute);font-size:.82rem;white-space:nowrap}.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:capitalize}
+.note{color:var(--mute);margin:1rem 0 0;font-size:.85rem}
 </style>
-<header><span id="product">Redeliver</span><small style="font-weight:400;opacity:.7;margin-left:10px;font-size:13px">Report</small><a href="/">Console</a></header>
-<div class="wrap"><div id="top"></div><div class="grid" id="parts"></div>
-<p class="note">Rescued means a change was written to the delivery system (new slot, new address or switch to online payment). It does not mean the parcel was delivered. Cost uses placeholder rates.</p></div>
+<nav class="nav"><b id="product">Redeliver</b><small>Report</small><span class="links"><a href="/">Home</a><a href="/console">Console</a><a href="/report" aria-current="page">Report</a></span></nav>
+<main class="wrap"><div id="top"></div><div class="grid" id="parts"></div>
+<p class="note">Rescued means a change was written to the delivery system (new slot, new address or switch to online payment). It does not mean the parcel was delivered. Cost uses placeholder rates.</p></main>
 <script>
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 const nice = s => String(s).replaceAll("_", " ").toLowerCase();
 function bars(title, items, total) {
-  const s = el("section"); s.append(el("h2", title));
+  const s = el("section", undefined, "card"); s.append(el("h2", title));
   for (const i of items) {
     const row = el("div", undefined, "row"), track = el("div", undefined, "track"), fill = el("div", undefined, "fill");
     fill.style.width = (total ? i.width : i.pct) + "%"; track.append(fill);
@@ -28,7 +25,7 @@ function bars(title, items, total) {
   return s;
 }
 fetch("/api/ops/report").then(r => r.json()).then(r => {
-  const card = (v, label) => { const c = el("div", undefined, "card"); c.append(el("b", v ?? "-"), el("span", label)); return c; };
+  const card = (v, label) => { const c = el("div", undefined, "stat card"); c.append(el("b", v ?? "-"), el("span", label)); return c; };
   document.getElementById("top").replaceChildren(card(r.contacted, "Contacted"), card(r.rescued, "Rescued"),
     card(r.rescue_rate_pct + "%", "Rescue rate"), card(r.messages_per_conversation, "Messages per chat"),
     card(r.est_cost_per_rescue_inr === null ? "-" : "₹" + r.est_cost_per_rescue_inr, "Est. cost per rescue"));

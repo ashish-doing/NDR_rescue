@@ -4,7 +4,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 
 **Live:** https://ndr-rescue.onrender.com · [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md)
 
-**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. Open the console at `/`.
+**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. The console is at `/console`; `/` is a public landing page.
 
 > The free Render service sleeps when idle, so the first request after a quiet spell can take up to a minute.
 
@@ -114,7 +114,9 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 | `GET` | `/chat/{id}` | Customer chat page |
 | `GET`, `POST` | `/api/chat/{id}` | Chat history, send a message |
 | `GET` | `/api/chat/{id}/info` | Brand name and colour |
-| `GET` | `/` | Ops console (login) |
+| `GET` | `/` | Public landing page |
+| `GET` | `/console` | Ops console (login) |
+| `GET` | `/report` | Rescue report (login) |
 | `GET` | `/api/ops/conversations?state=&reason=` | List, with filters (login) |
 | `GET` | `/api/ops/conversations/{id}` | Timeline (login) |
 | `POST` | `/api/ops/start/{awb}` | Start a chat (login) |
@@ -164,7 +166,7 @@ docs/             discovery.md, phrases.md
 - The web chat stands in for WhatsApp.
 - Locks and the rate limiter live in memory, so this runs as one instance.
 - The reminder check runs about once a minute.
-- Console access is one shared login.
+- Console logins are named (`OPS_USERS`) but there are no roles and no per-brand logins.
 
 ## AI usage log
 

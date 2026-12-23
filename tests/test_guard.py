@@ -123,3 +123,37 @@ def test_language_toggle_changes_reply_language_and_is_limited_to_brand_language
 def test_console_config_says_whether_calls_are_on(monkeypatch):
     with TestClient(app) as web:
         assert web.get("/api/ops/config", auth=("ops", "test")).json()["calls"] is False
+
+
+def test_landing_is_public_and_console_is_not():
+    with TestClient(app) as web:
+        assert web.get("/").status_code == 200 and "Redeliver" in web.get("/api/public").json()["product"]
+        assert web.get("/ui.css").status_code == 200
+        assert web.get("/console").status_code == 401
+        assert web.get("/console", auth=("ops", "test")).status_code == 200
+        assert "password" not in web.get("/api/public").text.lower()
+
+
+def test_poller_stops_at_the_total_limit_even_after_restart(monkeypatch):
+    import asyncio
+    from app import main
+    key = "poll-key"
+    ndrs = [{"ndr_id": f"P{i}", "awb": f"P{i}", "brand": "Plum", "reason_code": "CUSTOMER_NOT_REACHABLE",
+             "customer": {"name": "T U", "phone": f"90000000{i:02d}"}, "address": {"city": "Pune"}} for i in range(6)]
+
+    def tms(request):
+        if request.url.path == "/v1/ndr":
+            return httpx.Response(200, json={"data": ndrs, "page": 1, "per_page": 50, "total": 6, "next_page": None})
+        return httpx.Response(200, json={"ok": True})
+
+    monkeypatch.setattr(config, "TMS_API_KEY", key)
+    monkeypatch.setattr(config, "POLL_LIMIT", 3)
+    service.clients[digest(key)] = TMSClient("http://tms", key, transport=httpx.MockTransport(tms))
+    with TestClient(app):
+        asyncio.run(main.poll_once())
+        asyncio.run(main.poll_once())               # a second run, like after a restart
+        with engine.begin() as db:
+            from sqlalchemy import func, select
+            total = db.execute(select(func.count()).select_from(conversations)
+                               .where(conversations.c.tenant == digest(key))).scalar()
+    assert total == 3
