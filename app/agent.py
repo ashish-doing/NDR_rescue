@@ -94,6 +94,10 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         data.pop("pending", None)
         return Turn([say("no_offer", lang)])
 
+    if (re.fullmatch(r"\s*\d{1,2}\s*", text) and conv["state"] == "open"
+            and not data.get("address") and conv["reason"] != "ADDRESS_ISSUE"):
+        text = f"{text.strip()} ko"             # a bare "26" while we ask for a day means the 26th
+
     pin, well_formed = nlu.pincode(text)
     day, when = nlu.day_offset(text, today), nlu.slot(text)
 
@@ -106,10 +110,13 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
             conv["state"] = "resolved"
             return Turn(action=(name, payload))
         if nlu.is_no(text):
+            was = data.get("pending", [None])[0]
             conv["state"] = "open"
             data.pop("pending", None)
             data.pop("slot_parts", None)
             data.pop("address", None)
+            if was == "address":                # wrong address: ask for it again, not for a day
+                data["address"] = {"line1": None}
             return Turn([prompt_for(conv, today, hour)])
 
     win = window(today, hour)
@@ -138,6 +145,12 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         if addr.get("line1") and addr.get("pincode"):
             return confirm(conv, "address", addr)
         conv["state"] = "open"
+        return Turn([prompt_for(conv, today, hour)])
+
+    if day is None and not when and re.search(r"\b(address|pata(?!\s+n(?:ahi|hi|ahin))|pate)\b|पता|முகவரி", text, re.I):
+        conv["state"] = "open"                  # "back to address", "address change karna hai"
+        data.pop("pending", None)
+        data["address"] = data.get("address") or {"line1": None}
         return Turn([prompt_for(conv, today, hour)])
 
     # New delivery slot: day and time may come in separate messages.

@@ -181,3 +181,22 @@ def test_followup_continues_where_chat_stopped():
     assert agent.followup(fresh, TUESDAY) is None          # nothing said yet: use the opening message
     say_all(fresh, "kal shaam ko bhej do")
     assert "Yes or no" in agent.followup(fresh, TUESDAY) or "Haan ya nahi" in agent.followup(fresh, TUESDAY)
+
+
+def test_wrong_address_asks_for_address_again_not_the_day():
+    c = conv()
+    agent.handle(c, "Flat 12, Sai Residency, Hanuman mandir ke paas", MONDAY)
+    agent.handle(c, "411021", MONDAY)
+    assert c["state"] == "confirming"
+    t = agent.handle(c, "n", MONDAY)
+    assert "pincode" in t.replies[0].lower() or "landmark" in t.replies[0].lower()
+    t = agent.handle(c, "back to address", MONDAY)
+    assert "landmark" in t.replies[0].lower()
+    t = agent.handle(c, "Flat 14, Green Park, near temple, 110016", MONDAY)
+    assert c["state"] == "confirming" and c["data"]["pending"][0] == "address"
+
+
+def test_bare_number_is_the_day_of_month_when_we_asked_for_a_day():
+    c = conv()
+    agent.handle(c, "26", date(2026, 12, 24))
+    assert c["data"]["slot_parts"]["date"] == "2026-12-26"
