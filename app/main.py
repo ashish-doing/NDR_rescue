@@ -64,6 +64,8 @@ async def poller():
 
 @asynccontextmanager
 async def lifespan(_):
+    if config.SECRET_KEY == "dev-only-change-me" and (config.OPS_PASS or config.OPS_USERS):
+        log.warning("SECRET_KEY is the default. Anyone can forge a console login. Set a long random SECRET_KEY.")
     tasks = [asyncio.create_task(worker())]
     if config.POLL and config.TMS_API_KEY:
         tasks.append(asyncio.create_task(poller()))
@@ -73,6 +75,34 @@ async def lifespan(_):
 
 
 app = FastAPI(title="NDR Rescue", lifespan=lifespan)
+
+
+PRIVATE = ("/console", "/report", "/login", "/api/ops", "/api/login", "/api/logout", "/chat/", "/api/chat/")
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+
+
+@app.middleware("http")
+async def safety_headers(request: Request, call_next):
+    path = request.url.path
+    if request.method == "POST" and path.startswith(("/api/ops", "/api/login", "/api/logout")):
+        origin = request.headers.get("origin")      # a page on another site must not be able to act as a signed-in person
+        if origin and origin.split("://", 1)[-1] != request.headers.get("host"):
+            return JSONResponse({"detail": "Cross-site request refused"}, status_code=403)
+    response = await call_next(request)
+    h = response.headers
+    h["X-Content-Type-Options"] = "nosniff"
+    h["Referrer-Policy"] = "no-referrer"
+    h["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)"
+    h["X-Frame-Options"] = "DENY"
+    if not path.startswith(("/docs", "/redoc", "/openapi.json")):
+        h["Content-Security-Policy"] = CSP
+    if request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https":
+        h["Strict-Transport-Security"] = "max-age=31536000"
+    if path.startswith(PRIVATE):
+        h["Cache-Control"] = "no-store"             # nothing private stays in a shared or back-button cache
+        h["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @app.exception_handler(TMSError)
@@ -223,19 +253,27 @@ def ops_users():
     return users
 
 
-def _sign(user, expires):
-    return hmac.new(config.SECRET_KEY.encode(), f"session|{user}|{expires}".encode(), hashlib.sha256).hexdigest()
+revoked = set()                 # session ids that were signed out (kept in memory; a restart only matters for a stolen cookie)
+
+
+def _sign(user, expires, sid):
+    return hmac.new(config.SECRET_KEY.encode(), f"session|{user}|{expires}|{sid}".encode(), hashlib.sha256).hexdigest()
+
+
+def session_parts(request: Request):
+    try:
+        user, expires, sid, sig = request.cookies.get("ndr_session", "").rsplit("|", 3)
+        if int(expires) > time.time() and hmac.compare_digest(sig, _sign(user, expires, sid)):
+            return user, sid
+    except ValueError:
+        pass
+    return None, None
 
 
 def session_user(request: Request):
-    """The name in a valid, unexpired login cookie, else None."""
-    try:
-        user, expires, sig = request.cookies.get("ndr_session", "").rsplit("|", 2)
-        if int(expires) > time.time() and hmac.compare_digest(sig, _sign(user, expires)) and user in ops_users():
-            return user
-    except ValueError:
-        pass
-    return None
+    """The name in a valid, unexpired, not signed-out login cookie, else None."""
+    user, sid = session_parts(request)
+    return user if user and sid not in revoked and user in ops_users() else None
 
 
 def ops(request: Request, c: HTTPBasicCredentials | None = Depends(basic)):
@@ -256,14 +294,13 @@ def ops(request: Request, c: HTTPBasicCredentials | None = Depends(basic)):
 
 
 def page(file):
-    """A protected page: send people who are not signed in to the login form."""
-    def view(request: Request, c: HTTPBasicCredentials | None = Depends(basic)):
-        try:
-            ops(request, c)
-        except HTTPException as e:
-            if e.status_code == 401:
-                return RedirectResponse(f"/login?next=/{file.removesuffix('.html')}", status_code=303)
-            raise
+    """A protected page. Only the login cookie opens it, never a password the browser remembered,
+    so signing out really signs out. Everyone else goes to the login form."""
+    def view(request: Request):
+        if login_fails.blocked(guard.client_ip(request)):
+            raise HTTPException(429, "Too many wrong passwords, try later")
+        if not session_user(request):
+            return RedirectResponse(f"/login?next=/{file.removesuffix('.html')}", status_code=303)
         return FileResponse(STATIC / file)
     return view
 
@@ -289,14 +326,20 @@ def login(body: Login, request: Request):
         raise HTTPException(401, "Wrong name or password")
     user = body.username.strip()
     expires = int(time.time()) + SESSION_SECONDS
+    sid = secrets.token_hex(8)
     reply = JSONResponse({"user": user})
-    reply.set_cookie("ndr_session", f"{user}|{expires}|{_sign(user, expires)}", max_age=SESSION_SECONDS,
+    reply.set_cookie("ndr_session", f"{user}|{expires}|{sid}|{_sign(user, expires, sid)}", max_age=SESSION_SECONDS,
                      httponly=True, samesite="lax", secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https")
     return reply
 
 
 @app.post("/api/logout")
-def logout():
+def logout(request: Request):
+    _, sid = session_parts(request)
+    if sid:
+        if len(revoked) > 5000:
+            revoked.clear()
+        revoked.add(sid)                    # the old cookie stops working even if someone kept a copy
     reply = JSONResponse({"ok": True})
     reply.delete_cookie("ndr_session")
     return reply

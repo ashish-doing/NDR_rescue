@@ -1,115 +1,185 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Redeliver: how it works and why</title>
-<meta name="description" content="A failed cash-on-delivery order is chased on chat, fixed in the customer's language and written back to the delivery system once. Design, choices and trade-offs.">
+<meta name="description" content="A failed cash-on-delivery order is chased on chat, fixed in the customer's language and written back to the delivery system once. The design, the choices and the trade-offs.">
 <style>
-:root { --bg:#f6f8fa; --card:#fff; --ink:#0f172a; --mute:#475569; --line:#e2e8f0; --brand:#0f766e; --soft:#ecfdf5; --nav:#0b1220; --code:#0f172a; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --card:#111a2e; --ink:#e6edf7; --mute:#9fb0c8; --line:#223049; --brand:#2dd4bf; --soft:#0f2a2a; --nav:#070c16; } }
-* { box-sizing: border-box; } html { scroll-behavior: smooth; }
-body { margin:0; font:1rem/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
-nav { background:var(--nav); color:#fff; display:flex; gap:1rem; align-items:center; flex-wrap:wrap; padding:.8rem clamp(1rem,4vw,2rem); position:sticky; top:0; z-index:5; }
-nav b { font-size:1.15rem; } nav .l { margin-left:auto; display:flex; gap:1rem; flex-wrap:wrap; } nav a { color:#fff; opacity:.85; text-decoration:none; font-size:.92rem; } nav a:hover { opacity:1; text-decoration:underline; }
-main { max-width:60rem; margin:0 auto; padding:0 clamp(1rem,4vw,2rem) 4rem; }
-section { padding-top:3rem; } h2 { font-size:1.55rem; margin:0 0 .4rem; letter-spacing:-.01em; } h3 { margin:1.4rem 0 .3rem; font-size:1.05rem; }
-.lead { color:var(--mute); max-width:44rem; margin:.2rem 0 1rem; }
-.hero { padding-top:4rem; display:grid; grid-template-columns:1.2fr 1fr; gap:2rem; align-items:center; } .hero h1 { font-size:clamp(2rem,5vw,3rem); line-height:1.1; margin:0 0 1rem; letter-spacing:-.02em; }
-.btns { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1.2rem; } .btns a { padding:.6rem 1rem; border-radius:.6rem; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--ink); background:var(--card); } .btns a.p { background:var(--brand); color:#fff; border-color:transparent; }
-.card { background:var(--card); border:1px solid var(--line); border-radius:1rem; padding:1.1rem 1.2rem; box-shadow:0 1px 2px rgba(0,0,0,.05); }
-.phone { max-width:20rem; justify-self:center; width:100%; } .phone .b { max-width:88%; padding:.5rem .75rem; margin:.4rem 0; border-radius:1rem; font-size:.9rem; background:var(--soft); } .phone .me { margin-left:auto; background:var(--brand); color:#fff; }
-.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); gap:1rem; } .stat b { display:block; font-size:1.8rem; line-height:1.2; color:var(--brand); }
-table { width:100%; border-collapse:collapse; font-size:.93rem; } th,td { text-align:left; padding:.6rem .7rem; border-bottom:1px solid var(--line); vertical-align:top; } th { color:var(--mute); font-weight:600; font-size:.82rem; text-transform:uppercase; letter-spacing:.03em; }
-.scroll { overflow-x:auto; } code { background:var(--soft); padding:.1rem .35rem; border-radius:.3rem; font-size:.88em; } pre { background:var(--code); color:#e2e8f0; padding:1rem; border-radius:.8rem; overflow-x:auto; font-size:.85rem; line-height:1.5; }
-.tag { display:inline-block; font-size:.75rem; padding:.1rem .5rem; border-radius:99px; background:var(--soft); color:var(--brand); font-weight:600; } .no { color:#b45309; background:#fffbeb; } @media (prefers-color-scheme: dark) { .no { background:#2a1f08; color:#fbbf24; } }
-svg text { font:13px system-ui,sans-serif; fill:var(--ink); } svg .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; } svg .hl { fill:var(--soft); stroke:var(--brand); stroke-width:1.5; } svg .ar { stroke:var(--mute); stroke-width:1.5; fill:none; marker-end:url(#a); } svg .mt { fill:var(--mute); font-size:11px; }
-footer { text-align:center; color:var(--mute); font-size:.85rem; padding:2rem 1rem; }
-@media (max-width:48rem) { .hero { grid-template-columns:1fr; padding-top:2.5rem; } }
+:root {
+  --bg:#f6f3ec; --card:#fffdf8; --ink:#1d1b16; --mute:#5f5b4f; --line:#e2dccd; --brand:#0f766e; --brand-soft:#dcebe7; --warm:#9a5b13; --warm-soft:#f6e8d2;
+  --me:#d5e8e3; --them:#fffdf8; --nav:#1d1b16; --code:#1d1b16; --shadow:0 1px 0 rgba(29,27,22,.04);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif; --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg:#14130f; --card:#1b1913; --ink:#ece7da; --mute:#a8a291; --line:#2e2b22; --brand:#5fb8ab; --brand-soft:#1b2f2c; --warm:#e0a95e; --warm-soft:#2d2314;
+  --me:#1f3a36; --them:#1b1913; --nav:#0e0d0a; --code:#0e0d0a; --shadow:none; } }
+* { box-sizing:border-box; } html { scroll-behavior:smooth; scroll-padding-top:4.5rem; -webkit-text-size-adjust:100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } * { transition:none !important; animation:none !important; } }
+body { margin:0; font:1.0625rem/1.7 var(--sans); background:var(--bg); color:var(--ink); }
+a { color:var(--brand); text-underline-offset:.2em; }
+#bar { position:fixed; inset:0 auto auto 0; height:3px; width:0; background:var(--brand); z-index:20; }
+nav.top { background:var(--nav); color:#f4efe2; display:flex; align-items:center; gap:1rem; padding:.75rem clamp(1rem,4vw,2rem); position:sticky; top:0; z-index:10; }
+nav.top b { font-family:var(--serif); font-size:1.2rem; letter-spacing:.01em; }
+nav.top .r { margin-left:auto; display:flex; gap:.6rem; }
+nav.top .r a { color:#f4efe2; text-decoration:none; font-size:.9rem; padding:.35rem .8rem; border:1px solid rgba(244,239,226,.28); border-radius:99px; }
+nav.top .r a.go { background:#f4efe2; color:#1d1b16; border-color:#f4efe2; font-weight:600; }
+.shell { max-width:70rem; margin:0 auto; padding:0 clamp(1rem,4vw,2rem); display:grid; grid-template-columns:11rem minmax(0,1fr); gap:3rem; }
+aside { position:sticky; top:4.5rem; align-self:start; padding-top:3rem; font-size:.9rem; }
+aside a { display:block; color:var(--mute); text-decoration:none; padding:.3rem 0 .3rem .9rem; border-left:2px solid var(--line); transition:color .15s,border-color .15s; }
+aside a:hover { color:var(--ink); } aside a.on { color:var(--ink); border-left-color:var(--brand); font-weight:600; }
+main { min-width:0; padding-bottom:5rem; }
+section { padding-top:4rem; } section > .no { font:600 .8rem var(--mono); color:var(--brand); letter-spacing:.08em; }
+h1,h2,h3 { font-family:var(--serif); font-weight:600; letter-spacing:-.01em; } h2 { font-size:clamp(1.6rem,3.2vw,2.1rem); line-height:1.2; margin:.2rem 0 .7rem; } h3 { font-size:1.15rem; margin:1.6rem 0 .3rem; }
+.lead { color:var(--mute); max-width:40rem; margin:.2rem 0 1.2rem; } p { max-width:42rem; }
+.hero { padding-top:3.5rem; } .hero h1 { font-size:clamp(2.2rem,5.6vw,3.6rem); line-height:1.07; margin:0 0 1.1rem; max-width:16em; }
+.hero .grid2 { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:2.5rem; align-items:center; }
+.btns { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1.3rem; } .btns a { padding:.65rem 1.1rem; border-radius:.5rem; text-decoration:none; font-weight:600; border:1px solid var(--line); color:var(--ink); background:var(--card); } .btns a.p { background:var(--brand); color:#fff; border-color:transparent; }
+@media (prefers-color-scheme: dark) { .btns a.p { color:#0e0d0a; } }
+.chat { background:var(--card); border:1px solid var(--line); border-radius:1.1rem; padding:1rem; max-width:23rem; justify-self:center; width:100%; box-shadow:var(--shadow); }
+.chat .h { display:flex; gap:.6rem; align-items:center; font-weight:600; padding:.1rem .1rem .8rem; border-bottom:1px solid var(--line); margin-bottom:.4rem; }
+.chat .h i { width:1.9rem; height:1.9rem; border-radius:50%; background:var(--brand); color:#fff; font-style:normal; display:grid; place-items:center; font-size:.85rem; }
+.bub { padding:.5rem .8rem; margin:.45rem 0; width:fit-content; max-width:90%; border-radius:.9rem .9rem .9rem .2rem; background:var(--bg); border:1px solid var(--line); font-size:.92rem; line-height:1.5; }
+.bub.me { margin-left:auto; border-radius:.9rem .9rem .2rem .9rem; background:var(--me); border-color:transparent; }
+.row { display:grid; gap:1rem; } .g4 { grid-template-columns:repeat(4,minmax(0,1fr)); } .g3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tile { background:var(--card); border:1px solid var(--line); border-radius:.9rem; padding:1.1rem 1.15rem; box-shadow:var(--shadow); }
+.tile b.n { display:block; font:600 2rem/1.1 var(--serif); color:var(--brand); margin-bottom:.35rem; } .tile p { margin:0; font-size:.93rem; color:var(--mute); line-height:1.55; } .tile h3 { margin:0 0 .3rem; font-size:1.02rem; }
+.flow { margin:1.2rem 0; background:var(--card); border:1px solid var(--line); border-radius:.9rem; padding:1rem; }
+.flow svg { width:100%; height:auto; display:block; } .flow ol { display:none; margin:0; padding-left:1.2rem; } .flow li { margin:.4rem 0; }
+svg text { font:13px var(--sans); fill:var(--ink); } svg .b { fill:var(--bg); stroke:var(--line); stroke-width:1.5; } svg .h { fill:var(--brand-soft); stroke:var(--brand); stroke-width:1.5; } svg .a { stroke:var(--mute); stroke-width:1.5; fill:none; } svg .m { fill:var(--mute); font-size:11px; }
+table { width:100%; border-collapse:collapse; font-size:.97rem; } th { text-align:left; font:600 .75rem var(--sans); letter-spacing:.06em; text-transform:uppercase; color:var(--mute); padding:.5rem .8rem; border-bottom:2px solid var(--ink); }
+td { padding:.85rem .8rem; border-bottom:1px solid var(--line); vertical-align:top; } td:first-child { width:32%; font-weight:600; } tr:last-child td { border-bottom:0; }
+code { font:.86em var(--mono); background:var(--brand-soft); padding:.1rem .35rem; border-radius:.3rem; } pre { background:var(--code); color:#e8e2d2; padding:1rem; border-radius:.7rem; overflow-x:auto; font:.85rem/1.55 var(--mono); }
+.tag { display:inline-block; font:600 .72rem var(--sans); padding:.12rem .55rem; border-radius:99px; background:var(--warm-soft); color:var(--warm); margin-right:.4rem; white-space:nowrap; }
+.tag.ok { background:var(--brand-soft); color:var(--brand); }
+.fix { border-left:3px solid var(--brand); padding:.1rem 0 .1rem 1rem; margin:1rem 0; max-width:42rem; } .fix b { display:block; } .fix span { color:var(--mute); font-size:.95rem; }
+.rv { opacity:0; transform:translateY(10px); transition:opacity .5s ease, transform .5s ease; } .rv.in { opacity:1; transform:none; }
+footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 1rem 3rem; border-top:1px solid var(--line); }
+@media (max-width:64rem) { .shell { grid-template-columns:1fr; } aside { display:none; } .g4 { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:48rem) {
+  .hero .grid2 { grid-template-columns:1fr; } .g3 { grid-template-columns:1fr; } .hero { padding-top:2rem; } section { padding-top:3rem; }
+  .flow svg { display:none; } .flow ol { display:block; }
+  table, tbody, tr, td { display:block; width:100%; } thead { display:none; } tr { border-bottom:1px solid var(--line); padding:.7rem 0; } td { border:0; padding:.15rem 0; } td:first-child { width:100%; }
+  nav.top .r a:not(.go) { display:none; }
+}
+@media (max-width:30rem) { .g4 { grid-template-columns:1fr; } .tile b.n { font-size:1.7rem; } }
 </style>
-<nav><b>Redeliver</b><span class="l"><a href="#problem">Problem</a><a href="#flow">How it works</a><a href="#choices">Choices</a><a href="#safety">Safety</a><a href="#proof">Proof</a><a href="#gaps">Not done</a><a href="https://ndr-rescue.onrender.com/">Live app</a><a href="https://github.com/ashish-doing/NDR_rescue">Code</a></span></nav>
-<main>
+<div id="bar"></div>
+<nav class="top"><b>Redeliver</b><span class="r"><a href="https://github.com/ashish-doing/NDR_rescue">Code</a><a class="go" href="https://ndr-rescue.onrender.com/">Open the live app</a></span></nav>
+<div class="shell">
+<aside id="toc"><a href="#top">Overview</a><a href="#problem">The problem</a><a href="#flow">How it works</a><a href="#choices">Choices</a><a href="#people">For every customer</a><a href="#safety">Safety</a><a href="#proof">Proof</a><a href="#fixes">What testing found</a><a href="#gaps">Not done</a></aside>
+<main id="top">
 <div class="hero">
-  <div>
-    <h1>Save the delivery before it turns into a return.</h1>
-    <p class="lead">When a courier cannot deliver a cash-on-delivery parcel, Redeliver messages the customer in their language, agrees a new slot, address or payment, and writes the result to the delivery system once. Built for the India AI Open Round 2 brief, "Dellivery NDR Rescue".</p>
-    <div class="btns"><a class="p" href="https://ndr-rescue.onrender.com/">Open the live app</a><a href="https://ndr-rescue.onrender.com/report">See the report</a><a href="https://github.com/ashish-doing/NDR_rescue">Read the code</a></div>
-  </div>
-  <div class="card phone" aria-label="Sample chat">
-    <div class="b">Namaste! Aapka Wakefit order deliver karne ke liye hum aap tak pahunch nahi paaye. Kaunsa din aur kaunsa time theek rahega?</div>
-    <div class="b me">Main ghar pe nahi tha, parso subah theek hai</div>
-    <div class="b">Confirm karein: delivery Sat 26 Dec, subah. Haan ya nahi?</div>
-    <div class="b me">haan sahi hai</div>
-    <div class="b">Ho gaya. Delivery Sat 26 Dec, subah ko book hai.</div>
+  <div class="grid2">
+    <div>
+      <h1>Save the delivery before it turns into a return.</h1>
+      <p class="lead">When a courier cannot deliver a cash-on-delivery parcel, Redeliver messages the customer in their own language, agrees a new slot, address or payment, and writes the result to the delivery system once. Built for the India AI Open Round 2 brief, "Dellivery NDR Rescue".</p>
+      <div class="btns"><a class="p" href="https://ndr-rescue.onrender.com/">Open the live app</a><a href="https://ndr-rescue.onrender.com/report">See the report</a><a href="https://github.com/ashish-doing/NDR_rescue">Read the code</a></div>
+    </div>
+    <div class="chat" aria-label="Sample chat"><div class="h"><i>W</i>Wakefit delivery</div>
+      <div class="bub">Namaste! Aapka Wakefit order deliver karne ke liye hum aap tak pahunch nahi paaye. Kaunsa din aur kaunsa time theek rahega?</div>
+      <div class="bub me">Main ghar pe nahi tha, parso subah theek hai</div>
+      <div class="bub">Confirm karein: delivery Sat 26 Dec, subah. Haan ya nahi?</div>
+      <div class="bub me">haan sahi hai</div>
+      <div class="bub">Ho gaya. Delivery Sat 26 Dec, subah ko book hai.</div></div>
   </div>
 </div>
 
-<section id="problem"><h2>The problem</h2>
-<p class="lead">An NDR (non-delivery report) is a failed attempt. Most are cash-on-delivery, and each one that ends as a return costs the brand the shipping both ways plus the sale.</p>
-<div class="grid">
- <div class="card stat"><b>2,000</b>failed attempts in the pilot pack, over 6 days (74 to 421 a day)</div>
- <div class="card stat"><b>38%</b>not reachable. Next: address 23%, future date 14%, refused 13%, COD not ready 12%</div>
- <div class="card stat"><b>100%</b>cash on delivery, median order about ₹899</div>
- <div class="card stat"><b>7 in 10</b>sample chats were not in English: Hinglish 29%, Hindi 23%, Tamil 16%</div>
+<section id="problem" class="rv"><span class="no">01</span><h2>The problem</h2>
+<p class="lead">An NDR (non-delivery report) is a failed delivery attempt. Almost all are cash on delivery, and every one that ends as a return costs the brand shipping both ways plus the sale.</p>
+<div class="row g4">
+ <div class="tile"><b class="n">2,000</b><p>failed attempts in the pilot pack, over 6 days (74 to 421 a day)</p></div>
+ <div class="tile"><b class="n">38%</b><p>not reachable. Then address 23%, future date 14%, refused 13%, COD not ready 12%</p></div>
+ <div class="tile"><b class="n">100%</b><p>cash on delivery, with a median order of about ₹899</p></div>
+ <div class="tile"><b class="n">7 in 10</b><p>sample chats not in English: Hinglish 29%, Hindi 23%, Tamil 16%</p></div>
 </div>
-<p class="lead" style="margin-top:1rem">Calling every customer does not scale, and a customer who ignores a call usually answers a message. So the job is a short chat that ends in one correct change, or in a person when it cannot.</p></section>
+<p style="margin-top:1.2rem">Calling every customer does not scale, and someone who ignores a call often answers a message. So the job is a short chat that ends in one correct change, or in a person when it cannot.</p></section>
 
-<section id="flow"><h2>How it works</h2>
+<section id="flow" class="rv"><span class="no">02</span><h2>How it works</h2>
 <p class="lead">The model reads. Code decides. Every sentence a customer sees is a fixed template, and nothing is written to the delivery system until the customer clearly says yes.</p>
-<div class="card scroll"><svg viewBox="0 0 860 250" width="100%" role="img" aria-label="Flow from TMS to customer chat to confirmation to write-back">
-<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--mute)"/></marker></defs>
-<rect class="box" x="10" y="90" width="130" height="64" rx="10"/><text x="75" y="118" text-anchor="middle">Delivery system</text><text x="75" y="136" text-anchor="middle" class="mt">TMS (sandbox)</text>
-<rect class="box" x="190" y="90" width="130" height="64" rx="10"/><text x="255" y="118" text-anchor="middle">Poller</text><text x="255" y="136" text-anchor="middle" class="mt">new failed attempts</text>
-<rect class="hl" x="370" y="20" width="150" height="64" rx="10"/><text x="445" y="48" text-anchor="middle">Chat with customer</text><text x="445" y="66" text-anchor="middle" class="mt">4 languages, templates</text>
-<rect class="hl" x="370" y="160" width="150" height="64" rx="10"/><text x="445" y="188" text-anchor="middle">Agent (state machine)</text><text x="445" y="206" text-anchor="middle" class="mt">rules decide, LLM only reads</text>
-<rect class="box" x="570" y="90" width="130" height="64" rx="10"/><text x="635" y="118" text-anchor="middle">Confirm</text><text x="635" y="136" text-anchor="middle" class="mt">clear yes only</text>
-<rect class="box" x="740" y="20" width="110" height="64" rx="10"/><text x="795" y="48" text-anchor="middle">Write once</text><text x="795" y="66" text-anchor="middle" class="mt">idempotent</text>
-<rect class="box" x="740" y="160" width="110" height="64" rx="10"/><text x="795" y="188" text-anchor="middle">Ops console</text><text x="795" y="206" text-anchor="middle" class="mt">take over, report</text>
-<path class="ar" d="M140 122H190"/><path class="ar" d="M320 112L370 62"/><path class="ar" d="M445 84V160"/><path class="ar" d="M520 192L570 132"/><path class="ar" d="M700 112L740 62"/><path class="ar" d="M700 132L740 182"/>
-</svg></div>
-<h3>One conversation, step by step</h3>
-<div class="scroll"><table><tr><th>Step</th><th>What happens</th></tr>
-<tr><td>1. Start</td><td>A failed attempt arrives. The reason picks the opening message and the customer's profile language picks the language.</td></tr>
-<tr><td>2. Understand</td><td>Rules read the reply (day, slot, address, pincode, yes or no, STOP). If rules miss, a small model may rephrase a short message. It never writes to the customer.</td></tr>
-<tr><td>3. Ask for what is missing</td><td>Day and time can come in separate messages. A wrong pincode is asked again, and what was already given is kept.</td></tr>
+<div class="flow">
+<svg viewBox="0 0 860 250" role="img" aria-label="Flow from the delivery system through the poller, chat, agent and confirmation to the write and the ops console">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8574"/></marker></defs>
+<rect class="b" x="10" y="90" width="130" height="64" rx="10"/><text x="75" y="118" text-anchor="middle">Delivery system</text><text x="75" y="136" text-anchor="middle" class="m">TMS (sandbox)</text>
+<rect class="b" x="190" y="90" width="130" height="64" rx="10"/><text x="255" y="118" text-anchor="middle">Poller</text><text x="255" y="136" text-anchor="middle" class="m">new failed attempts</text>
+<rect class="h" x="370" y="20" width="150" height="64" rx="10"/><text x="445" y="48" text-anchor="middle">Chat with customer</text><text x="445" y="66" text-anchor="middle" class="m">4 languages, templates</text>
+<rect class="h" x="370" y="160" width="150" height="64" rx="10"/><text x="445" y="188" text-anchor="middle">Agent (state machine)</text><text x="445" y="206" text-anchor="middle" class="m">rules decide, model reads</text>
+<rect class="b" x="570" y="90" width="130" height="64" rx="10"/><text x="635" y="118" text-anchor="middle">Confirm</text><text x="635" y="136" text-anchor="middle" class="m">clear yes only</text>
+<rect class="b" x="740" y="20" width="110" height="64" rx="10"/><text x="795" y="48" text-anchor="middle">Write once</text><text x="795" y="66" text-anchor="middle" class="m">idempotent</text>
+<rect class="b" x="740" y="160" width="110" height="64" rx="10"/><text x="795" y="188" text-anchor="middle">Ops console</text><text x="795" y="206" text-anchor="middle" class="m">take over, report</text>
+<path class="a" marker-end="url(#ar)" d="M140 122H190"/><path class="a" marker-end="url(#ar)" d="M320 112L370 62"/><path class="a" marker-end="url(#ar)" d="M445 84V160"/><path class="a" marker-end="url(#ar)" d="M520 192L570 132"/><path class="a" marker-end="url(#ar)" d="M700 112L740 62"/><path class="a" marker-end="url(#ar)" d="M700 132L740 182"/>
+</svg>
+<ol><li>A failed attempt arrives from the delivery system.</li><li>The poller starts a chat in the customer's language.</li><li>The agent reads each reply with rules.</li><li>It repeats the change back and waits for a clear yes.</li><li>One idempotent write goes to the delivery system.</li><li>The ops console shows everything and can take over.</li></ol>
+</div>
+<table><thead><tr><th>Step</th><th>What happens</th></tr></thead><tbody>
+<tr><td>1. Start</td><td>A failed attempt arrives. Its reason picks the opening message, and the customer's profile language picks the language.</td></tr>
+<tr><td>2. Understand</td><td>Rules read the reply: day, slot, address, pincode, yes or no, STOP. If the rules miss, a small model may rephrase a short message. It never writes to the customer.</td></tr>
+<tr><td>3. Ask for what is missing</td><td>Day and time can come in separate messages. A wrong pincode is asked again, and whatever was already given is kept.</td></tr>
 <tr><td>4. Confirm</td><td>The agent repeats the change back. Only a clear yes moves on. A no goes back to the question.</td></tr>
-<tr><td>5. Write back</td><td>One idempotent write to the TMS, then a timeline entry. A retry can never book the same re-attempt twice.</td></tr>
-<tr><td>6. Hand over</td><td>After one reminder with no reply, or three messages it cannot read, or a request for a person, the chat goes to ops with the time to expect a reply.</td></tr></table></div></section>
+<tr><td>5. Write back</td><td>One idempotent write to the delivery system, then a timeline entry. A retry can never book the same re-attempt twice.</td></tr>
+<tr><td>6. Hand over</td><td>One reminder after 30 quiet minutes. Then, or after three messages it cannot read, or when asked for a person, the chat goes to ops with the time to expect a reply.</td></tr></tbody></table></section>
 
-<section id="choices"><h2>Choices and the reason for each</h2>
-<div class="scroll"><table><tr><th>Choice</th><th>Why</th></tr>
-<tr><td>Replies are templates, not model output</td><td>A model that writes to customers can promise a refund or a discount. Templates cannot. It also makes every reply testable, which is how 126 sentence cases are checked.</td></tr>
-<tr><td>Idempotency key is <code>sha256(ndr_id:action)</code>, with no date or slot in it</td><td>If a customer changes the slot, a key that included it would book twice. This way the TMS sees one re-attempt per failed attempt, and a second change goes to a person.</td></tr>
+<section id="choices" class="rv"><span class="no">03</span><h2>Choices, and the reason for each</h2>
+<table><thead><tr><th>Choice</th><th>Why</th></tr></thead><tbody>
+<tr><td>Replies are templates, not model output</td><td>A model that writes to customers can promise a refund or a discount. Templates cannot. It also makes every reply testable, which is how 126 sentences are checked.</td></tr>
+<tr><td>Idempotency key is <code>sha256(ndr_id:action)</code>, with no date or slot in it</td><td>If a key included the slot, a customer who changed their mind would book twice. This way the delivery system sees one re-attempt per failed attempt, and a second change goes to a person.</td></tr>
 <tr><td>A "no" is checked before a "yes"</td><td>"Nahi, haan kal theek hai" contains both. Reading the yes first would book the wrong thing.</td></tr>
-<tr><td>Re-attempt window of today to +3 days, never Sunday</td><td>That is what the sandbox accepts. Dates are shown as "Fri 25 Dec", not "in 3 days", so there is nothing to work out.</td></tr>
-<tr><td>Slot hours (morning, afternoon, evening) end at 12, 4 and 8</td><td>The client did not define them. This is our assumption and is on the questions list for the client.</td></tr>
-<tr><td>TMS client: 5 retries with backoff and jitter, 429 honours Retry-After, 4xx never retried, 30 calls per 60 seconds</td><td>Retrying a 4xx repeats a mistake. Retrying a 5xx is safe only because writes are idempotent.</td></tr>
-<tr><td>Web chat stands in for WhatsApp</td><td>A real WhatsApp number needs business verification and approved templates, which cannot be done and tested in the time. The agent does not know which channel it is on, so a provider can be added later.</td></tr>
-<tr><td>Rescue means "a change was written", not "parcel delivered"</td><td>We cannot see delivery from here. The report says so under the numbers.</td></tr>
-<tr><td>Voice is the browser's, not a phone line</td><td>It is free and records well. A phone call is wired up through Twilio but not tested on a real phone.</td></tr></table></div></section>
+<tr><td>Window of today to +3 days, never Sunday</td><td>That is what the sandbox accepts. Dates are shown as "Fri 25 Dec", never "in 3 days", so there is nothing to work out.</td></tr>
+<tr><td>Slots end at 12, 4 and 8</td><td>The client did not define slot hours. This is our assumption and is on the list of questions for the client.</td></tr>
+<tr><td>5 retries, backoff with jitter, 30 calls per minute</td><td>A 429 honours Retry-After. A 4xx is never retried because it would repeat a mistake. A 5xx is safe to retry only because writes are idempotent.</td></tr>
+<tr><td>A WhatsApp-style web chat</td><td>The brief asks for a WhatsApp-style web chat we build as the customer channel, so that is the channel. The agent does not know which channel it is on, so a real provider can be added later.</td></tr>
+<tr><td>"Rescued" means a change was written</td><td>We cannot see delivery from here. The report says so under the numbers.</td></tr>
+<tr><td>Voice runs in the browser</td><td>It is free and records well. A phone-call webhook exists but has not been tested on a real phone.</td></tr></tbody></table></section>
 
-<section id="safety"><h2>Safety</h2>
-<div class="grid">
- <div class="card"><h3 style="margin-top:0">Nothing without a yes</h3><p class="lead">Every change is read back first. Silence is not consent.</p></div>
- <div class="card"><h3 style="margin-top:0">STOP is immediate</h3><p class="lead">It works in any language and covers all of that customer's orders, even after an ops takeover.</p></div>
- <div class="card"><h3 style="margin-top:0">No promises</h3><p class="lead">Refund and discount requests get a fixed "we cannot offer that" and go back to the delivery question.</p></div>
- <div class="card"><h3 style="margin-top:0">Personal data</h3><p class="lead">Phone numbers are hashed, the TMS key is encrypted, and stored messages are masked.</p></div>
- <div class="card"><h3 style="margin-top:0">Limits</h3><p class="lead">Chat links expire after 72 hours, message floods are limited, and ops login locks after 8 wrong tries.</p></div>
- <div class="card"><h3 style="margin-top:0">People can step in</h3><p class="lead">Ops can take over any chat. The bot then stays quiet, but STOP still works.</p></div>
+<section id="people" class="rv"><span class="no">04</span><h2>For every customer</h2>
+<p class="lead">Many customers type little, mix languages, or find reading hard. The chat is built around that.</p>
+<div class="row g3">
+ <div class="tile"><h3>Listen and repeat</h3><p>Every reply has a speaker button. "Repeat" or "dobara bolo" says the last message again.</p></div>
+ <div class="tile"><h3>Call mode</h3><p>Hands-free: it reads the reply, listens, and carries on, like a phone call with no phone.</p></div>
+ <div class="tile"><h3>Four languages</h3><p>English, Hinglish, Hindi and Tamil, with typos, short forms and dates like "25 ko" understood.</p></div>
+ <div class="tile"><h3>Remembers the chat</h3><p>If you give the day first and the time later, or a wrong pincode, it carries on without asking again.</p></div>
+ <div class="tile"><h3>Track</h3><p>One tap shows the delivery system's own timeline for the order.</p></div>
+ <div class="tile"><h3>A person, with a time</h3><p>When a chat goes to a person, the customer is told when to expect a reply.</p></div>
 </div></section>
 
-<section id="proof"><h2>Proof it works</h2>
-<div class="grid">
- <div class="card stat"><b>95</b>automated tests, including a TMS that randomly returns 500s and loses replies</div>
- <div class="card stat"><b>126</b>sentences across 4 languages checked against the expected reply and action</div>
- <div class="card stat"><b>11 / 11</b>scenarios pass against the live app, from a script anyone can run</div>
- <div class="card stat"><b>1</b>write per rescue, checked in the TMS timeline</div>
-</div>
-<p class="lead" style="margin-top:1rem">The sandbox timeline after a chat ends with exactly one entry: <code>REATTEMPT_SCHEDULED: 2026-12-25 evening: booked on chat</code>.</p></section>
+<section id="safety" class="rv"><span class="no">05</span><h2>Safety</h2>
+<div class="row g3">
+ <div class="tile"><h3>Nothing without a yes</h3><p>Every change is read back first. Silence is not consent.</p></div>
+ <div class="tile"><h3>STOP is immediate</h3><p>Any language, all of that customer's orders, even after an ops takeover.</p></div>
+ <div class="tile"><h3>No promises</h3><p>Refund and discount requests get a fixed "we cannot offer that" and go back to the delivery question.</p></div>
+ <div class="tile"><h3>Personal data</h3><p>Phone numbers are hashed, the delivery-system key is encrypted, stored messages are masked.</p></div>
+ <div class="tile"><h3>Locked doors</h3><p>Signed cookie login that sign-out really ends, lock-out after 8 wrong passwords, same-site checks on every change, no caching of private pages.</p></div>
+ <div class="tile"><h3>Limits</h3><p>Chat links expire after 72 hours and message floods are slowed per chat and per address.</p></div>
+</div></section>
 
-<section id="gaps"><h2>What is not done, plainly</h2>
-<div class="scroll"><table><tr><th>Item</th><th>State</th></tr>
-<tr><td>Real WhatsApp</td><td><span class="tag no">not built</span> The chat page stands in. Needs Meta business verification and approved message templates.</td></tr>
-<tr><td>Phone call</td><td><span class="tag no">untested on a phone</span> Webhook tested with simulated requests only.</td></tr>
-<tr><td>Live slot availability</td><td><span class="tag no">not built</span> The sandbox has no capacity data. We do not pretend to check.</td></tr>
-<tr><td>Cost per rescue</td><td><span class="tag no">placeholder rates</span> ₹1 per message and ₹0.05 per model call. Real rates need the client's provider bill.</td></tr>
-<tr><td>Logins</td><td><span class="tag no">basic</span> Named ops users, no roles and no per-brand access. The chat link is the customer's credential.</td></tr>
-<tr><td>Limits</td><td><span class="tag no">single instance</span> Rate limits live in memory, so they reset on restart.</td></tr></table></div></section>
-</main>
-<footer>Built by Ashish Kumar for India AI Open Round 2. <a href="https://github.com/ashish-doing/NDR_rescue" style="color:var(--brand)">Source</a> · <a href="https://ndr-rescue.onrender.com/" style="color:var(--brand)">Live app</a></footer>
+<section id="proof" class="rv"><span class="no">06</span><h2>Proof it works</h2>
+<div class="row g4">
+ <div class="tile"><b class="n">97</b><p>automated tests, including a delivery system that randomly returns 500s and loses replies</p></div>
+ <div class="tile"><b class="n">126</b><p>sentences in 4 languages checked against the expected reply and action</p></div>
+ <div class="tile"><b class="n">11 / 11</b><p>scenarios pass against the live app from a script anyone can run</p></div>
+ <div class="tile"><b class="n">1</b><p>write per rescue, checked in the delivery system's timeline</p></div>
+</div>
+<p style="margin-top:1.2rem">After a chat ends, the sandbox timeline holds exactly one entry: <code>REATTEMPT_SCHEDULED: 2026-12-25 evening: booked on chat</code>.</p></section>
+
+<section id="fixes" class="rv"><span class="no">07</span><h2>What testing found, and what changed</h2>
+<p class="lead">Real mistakes, found by typing real sentences, and fixed.</p>
+<div class="fix"><b>"aaj nahi, shaam" booked today.</b><span>The "no" to today was ignored. A "no" is now read first, and the date it rejects is dropped.</span></div>
+<div class="fix"><b>A wrong address kept asking for a day.</b><span>After "no" to an address, the chat now asks for the address again and keeps what was right.</span></div>
+<div class="fix"><b>154 chats started on the live app.</b><span>The poller's limit reset on every restart. It is now a true total counted in the database.</span></div>
+<div class="fix"><b>A waiting customer got silence.</b><span>Once a chat went to a person, the bot said nothing at all. It now says when to expect a reply.</span></div>
+<div class="fix"><b>A remembered password kept the console open after sign-out.</b><span>Pages now open only with the login cookie, and signing out cancels that cookie on the server.</span></div></section>
+
+<section id="gaps" class="rv"><span class="no">08</span><h2>What is not done, plainly</h2>
+<table><thead><tr><th>Item</th><th>State</th></tr></thead><tbody>
+<tr><td>Real WhatsApp number</td><td><span class="tag">product step</span>Needs business verification and approved message templates. Not part of this brief.</td></tr>
+<tr><td>Phone call</td><td><span class="tag">untested on a phone</span>Webhook tested with simulated requests only.</td></tr>
+<tr><td>Live slot availability</td><td><span class="tag">not built</span>The sandbox has no capacity data, and we do not pretend to check.</td></tr>
+<tr><td>Cost per rescue</td><td><span class="tag">placeholder rates</span>₹1 per message and ₹0.05 per model call. Real rates need the provider's bill.</td></tr>
+<tr><td>Logins</td><td><span class="tag">basic</span>Named ops users. No roles and no per-brand access. The chat link is the customer's credential.</td></tr>
+<tr><td>Rate limits</td><td><span class="tag">single instance</span>They live in memory, so they reset on a restart.</td></tr></tbody></table></section>
+</main></div>
+<footer>Built by Ashish Kumar for India AI Open Round 2 · <a href="https://github.com/ashish-doing/NDR_rescue">Source</a> · <a href="https://ndr-rescue.onrender.com/">Live app</a></footer>
+<script>
+const bar = document.getElementById("bar"), links = [...document.querySelectorAll("#toc a")];
+addEventListener("scroll", () => { const h = document.documentElement; bar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + "%"; }, {passive: true});
+const spy = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id)); }), {rootMargin: "-30% 0px -60% 0px"});
+document.querySelectorAll("main, section").forEach(s => spy.observe(s));
+const show = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); show.unobserve(e.target); } }), {threshold: .08});
+document.querySelectorAll(".rv").forEach(s => show.observe(s));
+</script>

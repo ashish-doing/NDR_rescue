@@ -104,7 +104,7 @@ def test_report_counts_rescues_by_reason_and_language():
         assert r["rescued"] >= 1 and r["by_reason"][0]["key"] == "CUSTOMER_NOT_REACHABLE"
         assert any(i["key"] == "hinglish" for i in r["by_language"])
         assert r["outcomes"]["rescued"] == r["rescued"]
-        assert web.get("/report", auth=("ops", "test")).status_code == 200
+        assert web.get("/report", auth=("ops", "test"), follow_redirects=False).status_code == 303      # pages need the login cookie
         assert web.get("/report", follow_redirects=False).headers["location"].startswith("/login")
 
 
@@ -131,7 +131,7 @@ def test_landing_is_public_and_console_is_not():
         assert web.get("/ui.css").status_code == 200
         r = web.get("/console", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"].startswith("/login")      # no browser popup
-        assert web.get("/console", auth=("ops", "test")).status_code == 200
+        assert web.get("/console", auth=("ops", "test"), follow_redirects=False).status_code == 303
         assert "password" not in web.get("/api/public").text.lower()
 
 
@@ -170,8 +170,31 @@ def test_login_form_sets_a_cookie_and_logout_clears_it(monkeypatch):
         assert ok.status_code == 200 and "httponly" in ok.headers["set-cookie"].lower()
         assert web.get("/api/ops/me").json() == {"user": "ashish", "name": "Ashish"}
         assert web.get("/console", follow_redirects=False).status_code == 200
+        old = web.cookies.get("ndr_session")
         web.post("/api/logout")
         assert web.get("/api/ops/me").status_code == 401
+        web.cookies.set("ndr_session", old)             # a copied cookie is dead after sign out
+        assert web.get("/api/ops/me").status_code == 401
+        web.cookies.clear()
         assert "WWW-Authenticate" not in web.get("/api/ops/me").headers
         web.cookies.set("ndr_session", "ashish|9999999999|forged")
         assert web.get("/api/ops/me").status_code == 401
+
+
+def test_browser_remembered_password_does_not_open_pages_after_sign_out():
+    with TestClient(app) as web:
+        assert web.get("/console", auth=("ops", "test"), follow_redirects=False).status_code == 303
+        assert web.get("/api/ops/metrics", auth=("ops", "test")).status_code == 200     # scripts can still use Basic on the API
+
+
+def test_security_headers_and_cross_site_post_refused():
+    with TestClient(app) as web:
+        h = web.get("/login").headers
+        assert h["x-content-type-options"] == "nosniff" and h["x-frame-options"] == "DENY"
+        assert "frame-ancestors 'none'" in h["content-security-policy"]
+        assert h["cache-control"] == "no-store" and "noindex" in h["x-robots-tag"]
+        assert "content-security-policy" not in web.get("/docs").headers      # Swagger needs its CDN
+        bad = web.post("/api/login", json={"username": "ops", "password": "test"}, headers={"origin": "https://evil.example"})
+        assert bad.status_code == 403
+        ok = web.post("/api/login", json={"username": "ops", "password": "test"}, headers={"origin": "http://testserver"})
+        assert ok.status_code == 200

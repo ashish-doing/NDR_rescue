@@ -19,7 +19,7 @@ h2 { font-size: 1.3rem; margin: 2rem 0 0.5rem; }
 footer { padding: 1.5rem clamp(1rem, 4vw, 2rem) 2.5rem; text-align: center; color: var(--mute); font-size: 0.9rem; }
 </style>
 <nav class="nav"><b id="p">Redeliver</b><small id="t">Failed delivery recovery</small>
-  <span class="links"><a href="/console">Console</a><a href="/report">Report</a><a href="/docs">API</a></span></nav>
+  <span class="links"><a href="https://ashish-doing.github.io/NDR_rescue/">Why we built it this way</a><a href="/console">Console</a><a href="/report">Report</a><a href="/docs">API</a></span></nav>
 <main class="wrap">
   <section class="hero">
     <div>
@@ -42,6 +42,12 @@ footer { padding: 1.5rem clamp(1rem, 4vw, 2rem) 2.5rem; text-align: center; colo
     <div class="card"><h3>1. Reach out</h3><p>A failed delivery arrives from the TMS. The customer gets a message that fits the reason, in English, Hinglish, Hindi or Tamil.</p></div>
     <div class="card"><h3>2. Understand and confirm</h3><p>The agent works out what they want, repeats it back, and waits for a clear yes.</p></div>
     <div class="card"><h3>3. Write back once</h3><p>One idempotent write goes to the TMS. A retry can never book the same re-attempt twice.</p></div>
+  </div>
+  <h2>Try it in a minute</h2>
+  <div class="steps">
+    <div class="card"><h3>1. Sign in</h3><p>Open the console with the test login from the README. Failed deliveries from the sandbox are already waiting.</p></div>
+    <div class="card"><h3>2. Open a customer chat</h3><p>Pick a shipment, press <b>Open customer chat</b>, and reply like a customer: "kal shaam", "haan", or in Hindi or Tamil.</p></div>
+    <div class="card"><h3>3. Watch it land</h3><p>The console shows the chat, the write to the TMS and the report. Press <b>Take over</b> to reply as a person.</p></div>
   </div>
   <h2>Built to be safe</h2>
   <ul class="safe">
