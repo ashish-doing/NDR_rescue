@@ -36,3 +36,5 @@ input:focus, select:focus, button:focus-visible, a:focus-visible { outline: 2px 
 .toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 0.6rem 1rem; border-radius: 0.6rem; z-index: 20; max-width: 90vw; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
 .muted { color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.nav .who { display: flex; gap: 0.6rem; align-items: center; font-size: 0.9rem; } .nav .who b { font-weight: 600; }

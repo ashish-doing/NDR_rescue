@@ -105,7 +105,7 @@ def test_report_counts_rescues_by_reason_and_language():
         assert any(i["key"] == "hinglish" for i in r["by_language"])
         assert r["outcomes"]["rescued"] == r["rescued"]
         assert web.get("/report", auth=("ops", "test")).status_code == 200
-        assert web.get("/report").status_code == 401
+        assert web.get("/report", follow_redirects=False).headers["location"].startswith("/login")
 
 
 def test_language_toggle_changes_reply_language_and_is_limited_to_brand_languages():
@@ -129,7 +129,8 @@ def test_landing_is_public_and_console_is_not():
     with TestClient(app) as web:
         assert web.get("/").status_code == 200 and "Redeliver" in web.get("/api/public").json()["product"]
         assert web.get("/ui.css").status_code == 200
-        assert web.get("/console").status_code == 401
+        r = web.get("/console", follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("/login")      # no browser popup
         assert web.get("/console", auth=("ops", "test")).status_code == 200
         assert "password" not in web.get("/api/public").text.lower()
 
@@ -157,3 +158,20 @@ def test_poller_stops_at_the_total_limit_even_after_restart(monkeypatch):
             total = db.execute(select(func.count()).select_from(conversations)
                                .where(conversations.c.tenant == digest(key))).scalar()
     assert total == 3
+
+
+def test_login_form_sets_a_cookie_and_logout_clears_it(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "OPS_USERS", "ashish:s3cret-pass")
+    with TestClient(app) as web:
+        assert web.post("/api/login", json={"username": "ashish", "password": "wrong"}).status_code == 401
+        assert web.get("/api/ops/me").status_code == 401
+        ok = web.post("/api/login", json={"username": "ashish", "password": "s3cret-pass"})
+        assert ok.status_code == 200 and "httponly" in ok.headers["set-cookie"].lower()
+        assert web.get("/api/ops/me").json() == {"user": "ashish", "name": "Ashish"}
+        assert web.get("/console", follow_redirects=False).status_code == 200
+        web.post("/api/logout")
+        assert web.get("/api/ops/me").status_code == 401
+        assert "WWW-Authenticate" not in web.get("/api/ops/me").headers
+        web.cookies.set("ndr_session", "ashish|9999999999|forged")
+        assert web.get("/api/ops/me").status_code == 401

@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in</title><link rel="stylesheet" href="/ui.css">
+<style>
+main { min-height: calc(100dvh - 4rem); display: grid; place-items: center; padding: 1rem; }
+form { width: min(24rem, 100%); padding: 1.6rem; display: grid; gap: 0.9rem; }
+h1 { margin: 0; font-size: 1.4rem; } p { margin: 0; color: var(--mute); font-size: 0.92rem; }
+label { display: grid; gap: 0.3rem; font-size: 0.88rem; font-weight: 600; }
+#err { color: #dc2626; font-size: 0.9rem; min-height: 1.3rem; margin: 0; }
+.show { display: flex; align-items: center; gap: 0.4rem; font-weight: 400; color: var(--mute); }
+.show input { min-height: 0; }
+</style>
+<nav class="nav"><b id="product">Redeliver</b><small id="tagline">Failed delivery recovery</small>
+  <span class="links"><a href="/">Home</a></span></nav>
+<main>
+  <form class="card" id="f" autocomplete="on">
+    <div><h1>Ops sign in</h1><p>For the team that handles failed deliveries.</p></div>
+    <label>Name<input id="u" name="username" autocomplete="username" autocapitalize="none" required autofocus></label>
+    <label>Password<input id="p" name="password" type="password" autocomplete="current-password" required></label>
+    <label class="show"><input type="checkbox" id="s"> Show password</label>
+    <p id="err" role="alert"></p>
+    <button id="go">Sign in</button>
+  </form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const next = new URLSearchParams(location.search).get("next");
+const target = next === "/report" ? "/report" : "/console";      // only our own pages, never an outside address
+$("s").onchange = () => { $("p").type = $("s").checked ? "text" : "password"; };
+$("f").onsubmit = async ev => {
+  ev.preventDefault(); $("err").textContent = ""; $("go").disabled = true;
+  try {
+    const r = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({username: $("u").value, password: $("p").value})});
+    if (r.ok) return location.replace(target);
+    $("err").textContent = r.status === 429 ? "Too many wrong tries. Please wait ten minutes." : "Wrong name or password.";
+  } catch { $("err").textContent = "Could not reach the server. Try again."; }
+  $("go").disabled = false;
+};
+fetch("/api/public").then(r => r.json()).then(c => { $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.documentElement.style.setProperty("--brand", c.accent); });
+</script>

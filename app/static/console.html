@@ -26,7 +26,7 @@
 }
 </style>
 <nav class="nav"><b id="product">Redeliver</b><small id="tagline">Failed delivery recovery</small>
-  <span class="links"><a href="/">Home</a><a href="/console" aria-current="page">Console</a><a href="/report">Report</a></span></nav>
+  <span class="links"><a href="/">Home</a><a href="/console" aria-current="page">Console</a><a href="/report">Report</a></span><span class="who"><b id="who"></b> <a href="#" id="out">Sign out</a></span></nav>
 <main class="wrap">
   <div id="stats"></div>
   <div id="bar">
@@ -54,7 +54,7 @@ let current = null, currentState = null, canCall = false;
 function toast(text) { const t = el("div", text, "toast"); document.body.append(t); setTimeout(() => t.remove(), 3500); }
 async function api(path, opts) {
   const r = await fetch("/api/ops/" + path, opts);
-  if (r.status === 401) { location.href = "/console"; return null; }
+  if (r.status === 401) { location.href = "/login"; return null; }
   if (!r.ok) { toast((await r.json().catch(() => ({}))).detail || "Something went wrong (" + r.status + ")"); return null; }
   return r.json();
 }
@@ -121,5 +121,7 @@ fetch("/api/ops/config").then(r => r.json()).then(c => {
   $("product").textContent = c.product; $("tagline").textContent = c.tagline; document.title = c.product + " console";
   document.documentElement.style.setProperty("--brand", c.accent); canCall = c.calls;
 });
+fetch("/api/ops/me").then(r => r.ok ? r.json() : Promise.reject()).then(m => { document.getElementById("who").textContent = m.name; }).catch(() => { location.href = "/login"; });
+document.getElementById("out").onclick = async e => { e.preventDefault(); await fetch("/api/logout", {method: "POST"}); location.href = "/login"; };
 metrics(); refresh(); setInterval(() => { refresh(); load(); metrics(); }, 5000);
 </script>

@@ -2,7 +2,7 @@
 
 Chats with customers whose cash-on-delivery order failed, finds out what they want, and writes it back to the transport system (TMS). Built for the India AI Open Round 2 brief, "Dellivery NDR Rescue".
 
-**Live:** https://ndr-rescue.onrender.com · [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md)
+**Live:** https://ndr-rescue.onrender.com · [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md) · [Explainer site](https://ashish-doing.github.io/NDR_rescue/)
 
 **Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. The console is at `/console`; `/` is a public landing page.
 
@@ -90,7 +90,7 @@ No TMS to hand? `python tests/fake_tms.py` starts a local one (add `FLAKY=1` for
 | `PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Phone calls. Off unless all are set |
 | `POLL`, `POLL_LIMIT` | `1` starts the poller; cap on chats it may start |
 | `REMIND_AFTER_MIN` | Minutes of silence before the one reminder (default 30) |
-| `REPLY_ETA` | What a customer is told while waiting for a person (default "4 working hours (9 am to 8 pm IST, Monday to Saturday)"; our assumption, no SLA was given) |
+| `REPLY_ETA_HOURS` | Hours we tell a customer to expect a reply from a person (default 4; our assumption, no SLA was given) |
 | `HOLD_EVERY_MIN` | One holding reply per chat in this many minutes (default 30) |
 | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional fallback model. Off unless key and model are set |
 | `PRODUCT_NAME`, `PRODUCT_TAGLINE`, `ACCENT` | Name and colour shown in the console |

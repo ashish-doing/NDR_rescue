@@ -24,10 +24,11 @@ body.gone #log, body.gone #dock { display: none; } body.gone #gone { display: bl
 </style>
 <div id="top"><span id="dot">D</span><div><b id="name">Delivery chat</b><small>Delivery assistant</small></div>
   <select id="vl" title="Language" aria-label="Language"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select></div>
+<div id="onCall" hidden style="text-align:center;background:#dc2626;color:#fff;padding:.25rem;font-size:.85rem">On call: speak after each reply. Tap End call to stop.</div>
 <div id="log" aria-live="polite"></div>
 <div id="gone" class="card"><h2 id="goneTitle">This link has expired</h2><p class="muted" id="goneText">Chat links work for 72 hours. Please wait for a new message from us.</p></div>
 <div id="dock"><div id="chips"></div>
-  <form><input id="t" autocomplete="off" placeholder="Type a message" aria-label="Message"><button type="button" id="mic" title="Talk instead of typing">Speak</button><button>Send</button></form></div>
+  <form><input id="t" autocomplete="off" placeholder="Type a message" aria-label="Message"><button type="button" id="track" class="ghost" title="See where your order is">Track</button><button type="button" id="mic" title="Talk instead of typing">Speak</button><button type="button" id="call" class="ghost" title="Talk hands-free, like a phone call">Call</button><button>Send</button></form></div>
 <script>
 const id = location.pathname.split("/").pop(), box = document.getElementById("log"), input = document.getElementById("t"), sel = document.getElementById("vl");
 const CHIPS = {
@@ -48,19 +49,42 @@ function chips() {
     const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.onclick = () => send(text); return b;
   }));
 }
-function speak(text) {
-  if (!window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = lang(); speechSynthesis.speak(u);
+let callMode = false, listening = false;
+function speak(text, done) {
+  if (!window.speechSynthesis) return done && done();
+  const u = new SpeechSynthesisUtterance(text); u.lang = lang(); if (done) { u.onend = done; u.onerror = done; } speechSynthesis.speak(u);
 }
-if (!SR) mic.style.display = "none";
-else mic.onclick = () => {
-  voiceOn = true;                       // after the first tap, replies are also read aloud
+function listen() {
+  if (!SR || listening) return;
+  listening = true; voiceOn = true;
   const r = new SR(); r.lang = lang(); r.interimResults = false;
   mic.classList.add("on"); mic.textContent = "Listening";
   r.onresult = ev => { input.value = ev.results[0][0].transcript; document.querySelector("form").requestSubmit(); };
-  r.onend = () => { mic.classList.remove("on"); mic.textContent = "Speak"; };
+  r.onend = () => {
+    listening = false; mic.classList.remove("on"); mic.textContent = "Speak";
+    if (callMode && !speechSynthesis.speaking) setTimeout(() => { if (callMode && !speechSynthesis.speaking) listen(); }, 3500);   // nothing was said: ask again
+  };
   r.onerror = () => { r.onend(); };
-  r.start();
+  try { r.start(); } catch { listening = false; }
+}
+function endCall() { callMode = false; speechSynthesis.cancel(); callBtn.textContent = "Call"; callBtn.classList.add("ghost"); document.getElementById("onCall").hidden = true; }
+const callBtn = document.getElementById("call");
+if (!SR) { mic.style.display = "none"; callBtn.style.display = "none"; }
+else {
+  mic.onclick = listen;
+  callBtn.onclick = () => {
+    if (callMode) return endCall();
+    callMode = true; callBtn.textContent = "End call"; callBtn.classList.remove("ghost"); document.getElementById("onCall").hidden = false;
+    const last = [...box.querySelectorAll(".m:not(.customer)")].pop();       // read the latest message first, then listen
+    last ? speak(last.firstChild.textContent, listen) : listen();
+  };
+}
+const EV_TIME = iso => { try { return new Date(iso).toLocaleString([], {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}); } catch { return ""; } };
+document.getElementById("track").onclick = async () => {
+  const r = await fetch(`/api/chat/${id}/track`), d = document.createElement("div"); d.className = "m them";
+  if (!r.ok) d.textContent = "Tracking is not available right now. Please try again in a minute.";
+  else { const list = await r.json(); d.textContent = list.length ? list.map(e => `${EV_TIME(e.at)}: ${e.event}${e.detail ? " (" + e.detail + ")" : ""}`).join("\n") : "No updates yet."; }
+  box.append(d); box.scrollTop = box.scrollHeight;
 };
 fetch(`/api/chat/${id}/info`).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(i => {
   document.getElementById("name").textContent = i.name; document.getElementById("dot").textContent = i.name[0]; document.title = i.name + " delivery chat";
@@ -81,7 +105,7 @@ async function load() {
       const msg = e.text; l.onclick = () => { speechSynthesis.cancel(); speak(msg); }; t.append(" ", l);
     }
     d.append(t); box.append(d);
-    if (voiceOn && e.kind !== "customer") speak(e.text);
+    if (voiceOn && e.kind !== "customer") speak(e.text, callMode && e === list[list.length - 1] ? listen : null);
   }
   if (list.length > shown) box.scrollTop = box.scrollHeight;
   shown = list.length;

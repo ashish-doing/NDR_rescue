@@ -1,6 +1,9 @@
 """The web app: eval hooks, customer chat, ops console and the background worker."""
 import asyncio
+import hashlib
+import hmac
 import logging
+import time
 import secrets
 import statistics
 from contextlib import asynccontextmanager
@@ -9,7 +12,7 @@ from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -161,6 +164,23 @@ def chat_info(conv_id: str):
             "language": conv["language"], "languages": conv["data"].get("languages", ["en"])}
 
 
+EVENT_NAMES = {"DELIVERY_FAILED": "Delivery attempt failed", "REATTEMPT_SCHEDULED": "Re-delivery booked",
+               "ADDRESS_UPDATED": "Address updated", "RTO_INITIATED": "Return started", "PAYMENT_MODE_CHANGED": "Switched to online payment"}
+
+
+@app.get("/api/chat/{conv_id}/track")
+async def chat_track(conv_id: str):
+    """The shipment's own timeline from the TMS, so the customer sees what is booked and what happened."""
+    chat_alive(conv_id)
+    conv = service.load(conv_id)
+    try:
+        ship = await service.client_for(service.decrypt(conv["key_enc"])).shipment(conv["awb"])
+    except (TMSError, TMSUnavailable):
+        raise HTTPException(502, "Tracking is not available right now")
+    return [{"at": e.get("at"), "event": EVENT_NAMES.get(e.get("event"), str(e.get("event", "")).replace("_", " ").capitalize()),
+             "detail": e.get("detail") or ""} for e in ship.get("timeline", [])]
+
+
 class Language(BaseModel):
     lang: str
 
@@ -188,7 +208,8 @@ async def chat_send(conv_id: str, body: Message, request: Request):
 
 
 # ---- ops console: password protected ----
-basic = HTTPBasic()
+basic = HTTPBasic(auto_error=False)
+SESSION_SECONDS = 12 * 3600
 
 
 def ops_users():
@@ -202,21 +223,91 @@ def ops_users():
     return users
 
 
-def ops(request: Request, c: HTTPBasicCredentials = Depends(basic)):
-    """Returns the name of the ops person. Eight wrong tries from one address lock it for ten minutes."""
+def _sign(user, expires):
+    return hmac.new(config.SECRET_KEY.encode(), f"session|{user}|{expires}".encode(), hashlib.sha256).hexdigest()
+
+
+def session_user(request: Request):
+    """The name in a valid, unexpired login cookie, else None."""
+    try:
+        user, expires, sig = request.cookies.get("ndr_session", "").rsplit("|", 2)
+        if int(expires) > time.time() and hmac.compare_digest(sig, _sign(user, expires)) and user in ops_users():
+            return user
+    except ValueError:
+        pass
+    return None
+
+
+def ops(request: Request, c: HTTPBasicCredentials | None = Depends(basic)):
+    """Returns the name of the ops person, from the login cookie or from Basic auth (scripts, curl).
+    Eight wrong tries from one address lock it for ten minutes."""
     ip = guard.client_ip(request)
     if login_fails.blocked(ip):
         raise HTTPException(429, "Too many wrong passwords, try later")
-    password = ops_users().get(c.username)
-    if password is None or not secrets.compare_digest(c.password.encode(), password.encode()):
-        login_fails.check(ip)
-        raise HTTPException(401, headers={"WWW-Authenticate": "Basic"})
+    user = session_user(request)
+    if user:
+        return user
+    password = ops_users().get(c.username) if c else None
+    if c is None or password is None or not secrets.compare_digest(c.password.encode(), password.encode()):
+        if c is not None:
+            login_fails.check(ip)
+        raise HTTPException(401, "Sign in first")      # no WWW-Authenticate: browsers must not show their own popup
     return c.username
 
 
-@app.get("/console", dependencies=[Depends(ops)])
-def console_page():
-    return FileResponse(STATIC / "console.html")
+def page(file):
+    """A protected page: send people who are not signed in to the login form."""
+    def view(request: Request, c: HTTPBasicCredentials | None = Depends(basic)):
+        try:
+            ops(request, c)
+        except HTTPException as e:
+            if e.status_code == 401:
+                return RedirectResponse(f"/login?next=/{file.removesuffix('.html')}", status_code=303)
+            raise
+        return FileResponse(STATIC / file)
+    return view
+
+
+class Login(BaseModel):
+    username: str
+    password: str
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(STATIC / "login.html")
+
+
+@app.post("/api/login")
+def login(body: Login, request: Request):
+    ip = guard.client_ip(request)
+    if login_fails.blocked(ip):
+        raise HTTPException(429, "Too many wrong passwords, try later")
+    password = ops_users().get(body.username.strip())
+    if password is None or not secrets.compare_digest(body.password.encode(), password.encode()):
+        login_fails.check(ip)
+        raise HTTPException(401, "Wrong name or password")
+    user = body.username.strip()
+    expires = int(time.time()) + SESSION_SECONDS
+    reply = JSONResponse({"user": user})
+    reply.set_cookie("ndr_session", f"{user}|{expires}|{_sign(user, expires)}", max_age=SESSION_SECONDS,
+                     httponly=True, samesite="lax", secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https")
+    return reply
+
+
+@app.post("/api/logout")
+def logout():
+    reply = JSONResponse({"ok": True})
+    reply.delete_cookie("ndr_session")
+    return reply
+
+
+@app.get("/api/ops/me")
+def me(who: str = Depends(ops)):
+    return {"user": who, "name": who.capitalize()}
+
+
+app.get("/console")(page("console.html"))
 
 
 @app.get("/api/ops/config", dependencies=[Depends(ops)])
@@ -305,9 +396,7 @@ def public_info():
     return {"product": config.PRODUCT_NAME, "tagline": config.PRODUCT_TAGLINE, "accent": brands.safe_color(config.ACCENT)}
 
 
-@app.get("/report", dependencies=[Depends(ops)])
-def report_page():
-    return FileResponse(STATIC / "report.html")
+app.get("/report")(page("report.html"))
 
 
 @app.get("/api/ops/report", dependencies=[Depends(ops)])

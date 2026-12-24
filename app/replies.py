@@ -61,6 +61,11 @@ T = {
 }
 
 
+ETA = {"en": "{h} working hours (9 am to 8 pm, Mon to Sat)",
+       "hinglish": "{h} working ghante (subah 9 se raat 8 baje, Mon se Sat)",
+       "hi": "{h} कार्य घंटे (सुबह 9 से रात 8 बजे, सोम से शनि)",
+       "ta": "{h} வேலை நேரம் (காலை 9 முதல் இரவு 8 வரை, திங்கள் முதல் சனி)"}
+
 SLOT_NAMES = {"morning": {"en": "morning", "hinglish": "subah", "hi": "सुबह", "ta": "காலை"},
               "afternoon": {"en": "afternoon", "hinglish": "dopahar", "hi": "दोपहर", "ta": "மதியம்"},
               "evening": {"en": "evening", "hinglish": "shaam", "hi": "शाम", "ta": "மாலை"}}
@@ -73,7 +78,7 @@ def pretty_date(iso):
 
 def say(key, lang, **values):
     """Dates arrive as 2026-12-23 and slots as 'evening'; customers see 'Wed 23 Dec' and 'shaam'."""
-    values.setdefault("eta", config.REPLY_ETA)
+    values.setdefault("eta", ETA[lang if lang in ETA else "en"].format(h=config.REPLY_ETA_HOURS))
     for k, v in list(values.items()):
         if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
             values[k] = pretty_date(v)
