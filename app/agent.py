@@ -87,7 +87,14 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         conv["state"] = "closed"
         return Turn([say("goodbye", lang)])
     if conv["state"] == "resolved":
+        if nlu.asks_status(text) and data.get("booked") and not nlu.wants_person(text):
+            name, payload = data["booked"]      # "kab aa rahi hai": tell them what is booked
+            return Turn([say(f"done_{name}", lang, **payload)])
         conv["state"] = "human"                 # a second change needs a person
+        return Turn([say("handoff", lang)])
+    if nlu.wants_person(text):
+        conv["state"] = "human"
+        data.pop("pending", None)
         return Turn([say("handoff", lang)])
     if nlu.wants_discount(text):
         conv["state"] = "open"
@@ -107,6 +114,7 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
     if conv["state"] == "confirming" and pin is None and day is None and when is None:
         if nlu.is_yes(text):
             name, payload = data.pop("pending")
+            data["booked"] = [name, payload]
             conv["state"] = "resolved"
             return Turn(action=(name, payload))
         if nlu.is_no(text):

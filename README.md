@@ -90,6 +90,8 @@ No TMS to hand? `python tests/fake_tms.py` starts a local one (add `FLAKY=1` for
 | `PUBLIC_URL`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Phone calls. Off unless all are set |
 | `POLL`, `POLL_LIMIT` | `1` starts the poller; cap on chats it may start |
 | `REMIND_AFTER_MIN` | Minutes of silence before the one reminder (default 30) |
+| `REPLY_ETA` | What a customer is told while waiting for a person (default "4 working hours (9 am to 8 pm IST, Monday to Saturday)"; our assumption, no SLA was given) |
+| `HOLD_EVERY_MIN` | One holding reply per chat in this many minutes (default 30) |
 | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` | Optional fallback model. Off unless key and model are set |
 | `PRODUCT_NAME`, `PRODUCT_TAGLINE`, `ACCENT` | Name and colour shown in the console |
 | `MSG_COST_INR`, `LLM_CALL_COST_INR` | Placeholder rates for the cost estimate |

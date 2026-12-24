@@ -14,6 +14,7 @@ body { height: 100dvh; display: flex; flex-direction: column; background: var(--
 .note { text-align: center; color: var(--mute); font-size: 0.85rem; margin: 0.8rem 0; }
 #dock { background: var(--card); border-top: 1px solid var(--line); padding: 0.5rem 0.75rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
 #dock > * { max-width: 46rem; margin-inline: auto; }
+.listen { background: none; border: 0; padding: 0 0.2rem; font-size: 1rem; cursor: pointer; min-height: 0; color: inherit; }
 #chips { display: flex; gap: 0.4rem; overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: none; }
 #chips button { flex: none; background: var(--soft); color: var(--ink); font-weight: 500; border-radius: 99px; min-height: 2.25rem; padding: 0.3rem 0.9rem; }
 form { display: flex; gap: 0.4rem; } form input { flex: 1; font-size: 1rem; border-radius: 99px; padding-inline: 1rem; }
@@ -30,10 +31,10 @@ body.gone #log, body.gone #dock { display: none; } body.gone #gone { display: bl
 <script>
 const id = location.pathname.split("/").pop(), box = document.getElementById("log"), input = document.getElementById("t"), sel = document.getElementById("vl");
 const CHIPS = {
-  en: ["Tomorrow morning", "Tomorrow evening", "Yes", "No", "Pay online", "STOP"],
-  hinglish: ["Kal subah", "Kal shaam", "Haan", "Nahi", "Online pay karunga", "STOP"],
-  hi: ["कल सुबह", "कल शाम", "हाँ", "नहीं", "ऑनलाइन भुगतान", "STOP"],
-  ta: ["நாளை காலை", "நாளை மாலை", "ஆம்", "இல்லை", "ஆன்லைன் கட்டணம்", "STOP"]};
+  en: ["Tomorrow morning", "Tomorrow evening", "Yes", "No", "Pay online", "Repeat"],
+  hinglish: ["Kal subah", "Kal shaam", "Haan", "Nahi", "Online pay karunga", "Dobara bolo"],
+  hi: ["कल सुबह", "कल शाम", "हाँ", "नहीं", "ऑनलाइन भुगतान", "दोबारा बोलें"],
+  ta: ["நாளை காலை", "நாளை மாலை", "ஆம்", "இல்லை", "ஆன்லைன் கட்டணம்", "மீண்டும் சொல்லுங்கள்"]};
 const VOICE = {en: "en-IN", hinglish: "hi-IN", hi: "hi-IN", ta: "ta-IN"}, lang = () => VOICE[sel.value];
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById("mic");
 let shown = 0, voiceOn = false;
@@ -74,7 +75,12 @@ async function load() {
   const list = await r.json();
   for (const e of list.slice(shown)) {
     const d = document.createElement("div"); d.className = "m " + e.kind; d.append(document.createTextNode(e.text));
-    const t = document.createElement("small"); t.textContent = clock(e.at); d.append(t); box.append(d);
+    const t = document.createElement("small"); t.textContent = clock(e.at);
+    if (e.kind !== "customer") {                 // a listen button on every reply, for people who find reading hard
+      const l = document.createElement("button"); l.type = "button"; l.className = "listen"; l.textContent = "🔊"; l.title = "Listen"; l.setAttribute("aria-label", "Listen to this message");
+      const msg = e.text; l.onclick = () => { speechSynthesis.cancel(); speak(msg); }; t.append(" ", l);
+    }
+    d.append(t); box.append(d);
     if (voiceOn && e.kind !== "customer") speak(e.text);
   }
   if (list.length > shown) box.scrollTop = box.scrollHeight;

@@ -141,6 +141,21 @@ async def write(conv, name, payload, write_id=None):
     return status
 
 
+def hold(conv):
+    """The chat is with a person. If nobody has written to the customer yet, tell them when to expect a reply,
+    at most once per HOLD_EVERY_MIN. After ops has replied, stay quiet."""
+    if conv["data"].get("ops"):
+        return []
+    last = conv["data"].get("held_at")
+    if last and now() - datetime.fromisoformat(last) < timedelta(minutes=config.HOLD_EVERY_MIN):
+        return []
+    conv["data"] = {**conv["data"], "held_at": now().isoformat()}
+    save(conv)
+    text = say("hold", conv["language"])
+    log(conv["id"], "bot", text)
+    return [text]
+
+
 async def receive(conv_id, text):
     async with locks[conv_id]:
         conv = load(conv_id)
@@ -148,11 +163,16 @@ async def receive(conv_id, text):
             return None
         log(conv_id, "customer", mask(text, conv["data"]["names"]))
         if conv["state"] == "human" and not nlu.is_stop(text):   # STOP works even after takeover
-            return []                  # an ops person has taken over
+            return hold(conv)          # a person owns this chat: say so, with a time, then stay quiet
         if is_opted_out(conv["tenant"], conv["phone_hash"]):     # STOP said in another chat
             conv["state"] = "opted_out"
             save(conv)
             return []
+        if nlu.wants_repeat(text) and not nlu.is_stop(text):
+            again = last_bot_text(conv_id)
+            if again:                                           # for people who cannot read well: say it again
+                log(conv_id, "bot", again)
+                return [again]
         tms = client_for(decrypt(conv["key_enc"]))
         today = datetime.now(IST).date()
         pin, well_formed = nlu.pincode(text)

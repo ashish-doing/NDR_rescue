@@ -3,6 +3,8 @@ so it cannot promise a refund or a discount."""
 import re
 from datetime import date
 
+from . import config
+
 T = {
  "open_CUSTOMER_NOT_REACHABLE": {
   "en": "Hi! We could not reach you to deliver your {brand} order. Which day in the next 3 days (not Sunday) and which time (morning, afternoon or evening) suits you? Reply STOP to opt out.",
@@ -54,7 +56,8 @@ T = {
  "redirect": {"en": "I can only help with your delivery. ", "hinglish": "Main sirf delivery mein madad kar sakta hoon. ", "hi": "मैं केवल डिलीवरी में मदद कर सकता हूँ। ", "ta": "டெலிவரி பற்றி மட்டுமே உதவ முடியும். "},
  "goodbye": {"en": "Sorry for the trouble. We will stop here. Our team can help if you need it.", "hinglish": "Pareshani ke liye sorry. Hum yahin rukte hain. Zarurat ho to hamari team madad karegi.", "hi": "परेशानी के लिए माफ़ कीजिए। हम यहीं रुकते हैं। ज़रूरत हो तो हमारी टीम मदद करेगी।", "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறோம். தேவையானால் எங்கள் குழு உதவும்."},
  "stopped": {"en": "You are opted out. We will not message you again.", "hinglish": "Aapko opt out kar diya. Ab message nahi aayega.", "hi": "आपको हटा दिया गया है। अब संदेश नहीं आएगा।", "ta": "நீங்கள் விலகிவிட்டீர்கள். இனி செய்தி வராது."},
- "handoff": {"en": "Our team will take this up and contact you.", "hinglish": "Hamari team aapse baat karegi.", "hi": "हमारी टीम आपसे बात करेगी।", "ta": "எங்கள் குழு உங்களைத் தொடர்புகொள்ளும்."},
+ "handoff": {"en": "Our team will take this up and contact you within {eta}.", "hinglish": "Hamari team aapse {eta} ke andar baat karegi.", "hi": "हमारी टीम {eta} के अंदर आपसे बात करेगी।", "ta": "எங்கள் குழு {eta} க்குள் உங்களைத் தொடர்புகொள்ளும்."},
+ "hold": {"en": "Our team has your message. They will reply within {eta}. No need to send it again.", "hinglish": "Aapka message hamari team ke paas hai. Woh {eta} ke andar jawab denge. Dobara bhejne ki zaroorat nahi.", "hi": "आपका संदेश हमारी टीम के पास है। वे {eta} के अंदर जवाब देंगे। दोबारा भेजने की ज़रूरत नहीं।", "ta": "உங்கள் செய்தி எங்கள் குழுவிடம் உள்ளது. {eta} க்குள் பதிலளிப்பார்கள். மீண்டும் அனுப்ப வேண்டாம்."},
 }
 
 
@@ -70,7 +73,8 @@ def pretty_date(iso):
 
 def say(key, lang, **values):
     """Dates arrive as 2026-12-23 and slots as 'evening'; customers see 'Wed 23 Dec' and 'shaam'."""
-    for k, v in values.items():
+    values.setdefault("eta", config.REPLY_ETA)
+    for k, v in list(values.items()):
         if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
             values[k] = pretty_date(v)
         elif k == "slot" and v in SLOT_NAMES:

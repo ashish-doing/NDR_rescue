@@ -256,6 +256,7 @@ async def takeover(conv_id: str, who: str = Depends(ops)):
         if not conv or conv["state"] == "opted_out":
             raise HTTPException(409, "cannot take over")
         conv["state"] = "human"
+        conv["data"] = {**conv["data"], "ops": who}      # a person is on it: no automatic holding replies
         service.save(conv)
     service.log(conv_id, "system", f"Ops took over ({who})")
     return {"ok": True}
@@ -267,6 +268,9 @@ def ops_message(conv_id: str, body: Message, who: str = Depends(ops)):
     if not conv or conv["state"] != "human":
         raise HTTPException(409, "take over first; opted-out customers cannot be messaged")
     service.log(conv_id, "ops", body.text)
+    if not conv["data"].get("ops"):
+        conv["data"] = {**conv["data"], "ops": who}
+        service.save(conv)
     return {"ok": True}
 
 

@@ -197,3 +197,18 @@ def address(t):
     if landmark:
         result["landmark"] = landmark
     return result
+
+
+def wants_repeat(t):
+    return len(t.split()) <= 5 and has(t, r"\brepeat\b|say (that |it )?again|once more|dobara|dubara|phir se (bolo|batao|bhejo)|fir se (bolo|batao)|दोबारा|दुबारा|फिर से (बोल|बता)|மீண்டும் (சொல்|கூறு)")
+
+
+def asks_status(t):
+    return has(t, r"\bkab\b.*(aa|ayeg|aayeg|milega|tak|pahunch)|when (will|is|does|can)|\bstatus\b|where is my|kahan hai|"
+                  r"कब (आ|तक|मिल|पहुँच)|எப்போது")
+
+
+def wants_person(t):
+    return has(t, r"\b(human|real person|live agent|an agent|executive|manager|customer care|customer support|support team|your team|the team)\b|"
+                  r"insaan|kisi se baat|banda|team se baat|"
+                  r"इंसान|ह्यूमन|कस्टमर केयर|टीम से बात|மனிதர்")
