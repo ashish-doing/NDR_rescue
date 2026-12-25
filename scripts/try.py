@@ -9,7 +9,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import agent  # noqa: E402
-from app.replies import say  # noqa: E402
 
 reason = sys.argv[1] if len(sys.argv) > 1 else "CUSTOMER_NOT_REACHABLE"
 

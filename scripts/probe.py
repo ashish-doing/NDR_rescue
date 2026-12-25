@@ -3,7 +3,6 @@ It makes a test NDR, books it twice with one key, and shows what the TMS did.
     pip install httpx
     TMS_BASE_URL=https://... python scripts/probe.py
 """
-import json
 import os
 from datetime import datetime, timedelta, timezone
 
