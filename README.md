@@ -4,7 +4,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 
 **Live:** https://ndr-rescue.onrender.com · [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md) · [Explainer site](https://ashish-doing.github.io/NDR_rescue/)
 
-**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. The console is at `/console`; `/` is a public landing page.
+**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. Sign in at `/login` (the form sends you on to `/console`). `/` is a public landing page and the story behind the design is at the explainer site below.
 
 > The free Render service sleeps when idle, so the first request after a quiet spell can take up to a minute.
 
@@ -49,7 +49,9 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | G1 Eval harness and cost | Done. Cost uses placeholder rates | `scripts/eval.py`, `/api/ops/metrics` |
 | G2 Config per brand | Done | `app/brands.json` |
 | Bonus: pincode check, Hindi and Tamil script | Done | |
-| Bonus: voice | Browser voice mode on the chat page (Chrome/Edge). Phone call webhook for Twilio, tested with simulated webhooks only, not with a real phone | `app/static/chat.html`, `app/voice.py` |
+| Bonus: voice | Browser voice on the chat page (Chrome/Edge): Speak (dictate), Call (hands-free call screen: it listens, speaks each reply, listens again), a listen button on every reply and a Repeat chip. Tested with a faked microphone and speaker only, not with real hardware. Phone call webhook for Twilio, tested with simulated webhooks only | `app/static/chat.html`, `app/voice.py` |
+| Customer extras | Track button (the TMS timeline for the order), "repeat" says the last message again, "when will it come" after booking repeats the booking, "talk to a human" hands off, and a customer waiting for a person is told when to expect a reply (`REPLY_ETA_HOURS`, an assumption) | `app/service.py`, `app/agent.py` |
+| Console login | A sign-in form with a signed cookie session (12 hours). Sign out cancels it on the server. Pages open only with the cookie; scripts can still use Basic auth on the API | `app/main.py`, `app/static/login.html` |
 
 ## Tech stack
 
@@ -117,6 +119,9 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 | `GET`, `POST` | `/api/chat/{id}` | Chat history, send a message |
 | `GET` | `/api/chat/{id}/info` | Brand name and colour |
 | `GET` | `/` | Public landing page |
+| `GET` | `/login` | Sign-in form |
+| `POST` | `/api/login`, `/api/logout` | Start or end a console session |
+| `GET` | `/api/chat/{id}/track` | The order's TMS timeline, for the customer |
 | `GET` | `/console` | Ops console (login) |
 | `GET` | `/report` | Rescue report (login) |
 | `GET` | `/api/ops/conversations?state=&reason=` | List, with filters (login) |
@@ -130,7 +135,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ## Tests
 
 ```bash
-python -m pytest                                   # 61 tests, offline
+python -m pytest                                   # 97 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md
 python scripts/try.py                               # type your own sentences, no network needed
@@ -155,7 +160,7 @@ app/
   brands.py       per-brand settings (+ brands.json)
   db.py security.py config.py
   static/         chat.html, console.html
-tests/            61 tests, plus fake_tms.py
+tests/            97 tests, plus fake_tms.py
 scripts/          eval.py, live_check.py, phrase_report.py, try.py, probe.py
 docs/             discovery.md, phrases.md
 ```

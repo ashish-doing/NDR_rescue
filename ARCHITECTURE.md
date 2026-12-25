@@ -193,7 +193,10 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | PII in logs | The worker logs only the exception type. No message text goes to logs | `main.py` |
 | Phone numbers at rest | Stored as an HMAC hash | `security.digest` |
 | TMS key at rest | Encrypted with a key derived from `SECRET_KEY` | `security.encrypt` |
-| Console access | HTTP basic auth, constant-time compare, several named users, lock-out after repeated failures, takeover is signed with the user's name. Locked if no password is set | `main.ops` |
+| Console access | Sign-in form, constant-time compare, several named users, lock-out after 8 wrong tries per address, takeover is signed with the user's name. Locked if no password is set | `main.ops`, `main.login` |
+| Sessions | Signed cookie (HttpOnly, SameSite=Lax, Secure on https) holding a random id. Sign out revokes the id. Pages accept only the cookie, so a password the browser remembered cannot reopen them. The API still accepts Basic auth for scripts | `main.session_user`, `main.page` |
+| Cross-site requests | A POST to the ops API or login with an Origin from another site gets 403 | `main.safety_headers` |
+| Headers | Content-Security-Policy, nosniff, frame denial, no referrer, microphone only for this site, HSTS on https, no-store and no-index on private pages | `main.safety_headers` |
 | Injected CSS | Brand and accent colours must match `#rrggbb` | `brands.safe_color` |
 | Pages | Messages are inserted as text nodes, never as HTML | `static/*.html` |
 
@@ -203,7 +206,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 
 ## 8. Testing
 
-61 tests, all offline (`python -m pytest`, run in CI on every push).
+97 tests, all offline (`python -m pytest`, run in CI on every push).
 
 | File | Focus |
 | --- | --- |

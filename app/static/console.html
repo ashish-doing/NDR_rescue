@@ -3,7 +3,7 @@
 <style>
 #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
 .stat { padding: 0.8rem 1rem; } .stat b { display: block; font-size: 1.6rem; line-height: 1.2; } .stat span { color: var(--mute); font-size: 0.85rem; }
-#bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; } #bar input { flex: 1 1 10rem; } #bar select { flex: 0 1 11rem; }
+#bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; } #bar input { flex: 1 1 10rem; } #bar select { flex: 1 1 8rem; max-width: 12rem; } #bar button { flex: 1 1 100%; } @media (min-width: 40rem) { #bar button { flex: 0 0 auto; } #bar select { flex: 0 1 11rem; } }
 #main { display: grid; grid-template-columns: minmax(18rem, 5fr) 7fr; gap: 1rem; align-items: start; }
 #list, #detail { height: min(70vh, 46rem); min-height: 22rem; display: flex; flex-direction: column; overflow: hidden; }
 #rows { overflow: auto; flex: 1; }

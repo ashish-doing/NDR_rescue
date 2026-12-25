@@ -1,66 +1,114 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Redeliver</title><link rel="stylesheet" href="/ui.css">
+<title>Redeliver</title><meta name="description" content="Failed cash-on-delivery orders, fixed on chat in the customer's own language and written back to the delivery system once.">
+<link rel="stylesheet" href="/ui.css">
 <style>
-.hero { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: clamp(1.5rem, 5vw, 3rem); align-items: center; padding-block: clamp(1.5rem, 6vw, 4rem); }
-h1 { font-size: clamp(1.9rem, 5vw, 3rem); line-height: 1.1; margin: 0 0 1rem; letter-spacing: -0.02em; }
-.lead { font-size: 1.1rem; color: var(--mute); max-width: 34rem; }
-.cta { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.5rem; } .cta a { text-decoration: none; }
-.cta .ghost { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.6rem 1rem; font-weight: 600; min-height: 2.5rem; }
-.cta .primary { display: inline-flex; align-items: center; background: var(--brand); color: var(--brand-ink); border-radius: 0.6rem; padding: 0.6rem 1.1rem; font-weight: 600; min-height: 2.5rem; }
-.phone { max-width: 22rem; margin-inline: auto; padding: 0.9rem; border-radius: 1.8rem; border: 0.5rem solid var(--ink); background: var(--bg); }
-.phone header { font-weight: 700; padding: 0.4rem 0.5rem 0.7rem; display: flex; gap: 0.6rem; align-items: center; }
-.dot { width: 2rem; height: 2rem; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 0.9rem; }
-.b { padding: 0.5rem 0.75rem; border-radius: 0.9rem; margin: 0.4rem 0; max-width: 88%; width: fit-content; background: var(--them); font-size: 0.92rem; }
-.b.me { margin-left: auto; background: var(--me); }
-.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem; margin-block: 1rem 2rem; }
-.steps .card { padding: 1.1rem; } .steps h3 { margin: 0 0 0.3rem; font-size: 1.05rem; } .steps p { margin: 0; color: var(--mute); }
-h2 { font-size: 1.3rem; margin: 2rem 0 0.5rem; }
-.safe { columns: 20rem; gap: 2rem; padding-left: 1.2rem; } .safe li { margin-bottom: 0.5rem; break-inside: avoid; }
-footer { padding: 1.5rem clamp(1rem, 4vw, 2rem) 2.5rem; text-align: center; color: var(--mute); font-size: 0.9rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+section { padding-top: clamp(3rem, 7vw, 5rem); } .eyebrow { font: 600 .78rem ui-monospace, Menlo, Consolas, monospace; color: var(--brand); letter-spacing: .08em; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; }
+h2 { font-size: clamp(1.6rem, 3.2vw, 2.1rem); line-height: 1.2; margin: .2rem 0 .6rem; } h3 { font-size: 1.1rem; margin: 0 0 .3rem; }
+.lead { color: var(--mute); max-width: 40rem; margin: 0 0 1.2rem; font-size: 1.05rem; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 3rem); align-items: center; }
+.hero h1 { font-size: clamp(2.2rem, 5.6vw, 3.6rem); line-height: 1.07; margin: 0 0 1.1rem; }
+.cta { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1.4rem; }
+.cta a { padding: .65rem 1.1rem; border-radius: .5rem; text-decoration: none; font-weight: 600; border: 1px solid var(--line); background: var(--card); }
+.cta a.primary { background: var(--brand); color: var(--brand-ink); border-color: transparent; }
+.fine { color: var(--mute); font-size: .88rem; margin-top: .9rem; }
+.chat { padding: 1rem; max-width: 24rem; justify-self: center; width: 100%; }
+.chat .h { display: flex; gap: .6rem; align-items: center; font-weight: 600; padding: .1rem .1rem .8rem; border-bottom: 1px solid var(--line); margin-bottom: .4rem; }
+.dot { width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: .85rem; font-style: normal; }
+.bub { padding: .5rem .8rem; margin: .45rem 0; width: fit-content; max-width: 90%; border-radius: .9rem .9rem .9rem .2rem; background: var(--bg); border: 1px solid var(--line); font-size: .92rem; line-height: 1.5; }
+.bub.me { margin-left: auto; border-radius: .9rem .9rem .2rem .9rem; background: var(--me); border-color: transparent; }
+.row { display: grid; gap: 1rem; } .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tile { padding: 1.1rem 1.15rem; } .tile p { margin: 0; color: var(--mute); font-size: .95rem; line-height: 1.55; }
+.tile b.n { display: block; font: 600 2rem/1.1 var(--serif); color: var(--brand); margin-bottom: .35rem; }
+.step .no { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--brand); color: var(--brand-ink); font-weight: 700; margin-bottom: .6rem; }
+.lang .tag { font: 600 .72rem system-ui; letter-spacing: .06em; text-transform: uppercase; color: var(--brand); } .lang .bub { margin: .4rem 0 0; max-width: 100%; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 5vw, 3rem); align-items: center; }
+.desk { padding: 1rem; } .desk .top { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.desk .st { flex: 1; min-width: 5rem; background: var(--bg); border: 1px solid var(--line); border-radius: .6rem; padding: .4rem .6rem; font-size: .75rem; color: var(--mute); } .desk .st b { display: block; font: 600 1.15rem var(--serif); color: var(--ink); }
+.desk .r { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .55rem .2rem; border-top: 1px solid var(--line); font-size: .9rem; } .desk .r small { display: block; color: var(--mute); }
+.ticks { list-style: none; padding: 0; margin: 1rem 0 0; } .ticks li { padding-left: 1.5rem; position: relative; margin: .45rem 0; } .ticks li::before { content: ""; position: absolute; left: .15rem; top: .55rem; width: .55rem; height: .55rem; border-radius: 50%; background: var(--brand); }
+.band { margin-top: clamp(3rem, 7vw, 5rem); padding: clamp(1.5rem, 4vw, 2.5rem); text-align: center; background: var(--nav); color: #f4efe2; border-radius: 1.1rem; }
+.band h2 { margin: 0 0 .5rem; } .band p { color: #cfc9b8; margin: 0 auto 1.1rem; max-width: 32rem; } .band a { display: inline-block; margin: .2rem; padding: .65rem 1.2rem; border-radius: .5rem; text-decoration: none; font-weight: 600; border: 1px solid rgba(244, 239, 226, .35); color: #f4efe2; } .band a.solid { background: #f4efe2; color: #1d1b16; border-color: #f4efe2; }
+footer { padding: 2rem clamp(1rem, 4vw, 2rem) 2.5rem; text-align: center; color: var(--mute); font-size: .88rem; }
+.rv { opacity: 0; transform: translateY(10px); transition: opacity .5s ease, transform .5s ease; } .rv.in { opacity: 1; transform: none; }
+@media (max-width: 62rem) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 48rem) { .hero, .split { grid-template-columns: 1fr; } .g3 { grid-template-columns: 1fr; } .nav .links a:not(.btn) { display: none; } }
+@media (max-width: 30rem) { .g4 { grid-template-columns: 1fr; } .cta a { flex: 1 1 100%; text-align: center; } .nav small { display: none; } }
 </style>
 <nav class="nav"><b id="p">Redeliver</b><small id="t">Failed delivery recovery</small>
-  <span class="links"><a href="https://ashish-doing.github.io/NDR_rescue/">Why we built it this way</a><a href="/console">Console</a><a href="/report">Report</a><a href="/docs">API</a></span></nav>
+  <span class="links"><a href="#how">How it works</a><a href="#languages">Languages</a><a href="#desk">Ops desk</a><a href="#safe">Safety</a><a href="https://ashish-doing.github.io/NDR_rescue/">Why this way</a><a class="btn solid" href="/login">Sign in</a></span></nav>
 <main class="wrap">
-  <section class="hero">
+  <section class="hero" style="padding-top:clamp(1rem,4vw,3rem)">
     <div>
       <h1>Save the delivery before it turns into a return.</h1>
-      <p class="lead">When a courier cannot deliver, <span id="p2">Redeliver</span> messages the customer in their own language, fixes the slot, address or payment, and writes the result straight into the transport system. Your desk sees every chat and can step in.</p>
-      <div class="cta"><a class="primary" href="/console">Open ops console</a><a class="ghost" href="/report">See the report</a>
-        <a class="ghost" href="https://github.com/ashish-doing/NDR_rescue#readme">Test login and README</a></div>
+      <p class="lead">When a courier cannot deliver a cash-on-delivery parcel, <span id="p2">Redeliver</span> messages the customer in their own language, agrees a new slot, address or payment, and writes the result to the delivery system once. Your desk sees every chat and can step in.</p>
+      <div class="cta"><a class="primary" href="/login">Open the ops console</a><a href="/report">See the report</a><a href="https://github.com/ashish-doing/NDR_rescue#readme">Test login in the README</a></div>
+      <p class="fine">Pilot build on the delivery system's sandbox. No real customers or messages.</p>
     </div>
-    <div class="phone card" aria-label="Example chat">
-      <header><span class="dot" id="dot">R</span><span>Wakefit delivery</span></header>
-      <div class="b">Namaste! Aapka Wakefit order deliver karne ke liye hum aap tak pahunch nahi paaye. Agle 3 din mein se kaunsa din (Sunday chhodkar) aur kaunsa time (subah, dopahar ya shaam) theek rahega?</div>
-      <div class="b me">Main ghar pe nahi tha, parso subah theek hai</div>
-      <div class="b">Confirm karein: delivery Fri 25 Dec, subah. Haan ya nahi?</div>
-      <div class="b me">haan sahi hai</div>
-      <div class="b">Ho gaya. Delivery Fri 25 Dec, subah ko book hai.</div>
-    </div>
+    <div class="chat card" aria-label="Example chat"><div class="h"><i class="dot" id="dot">R</i><span>Wakefit delivery</span></div>
+      <div class="bub">Namaste! Aapka Wakefit order deliver karne ke liye hum aap tak pahunch nahi paaye. Kaunsa din aur kaunsa time theek rahega?</div>
+      <div class="bub me">Main ghar pe nahi tha, parso subah theek hai</div>
+      <div class="bub">Confirm karein: delivery Sat 26 Dec, subah. Haan ya nahi?</div>
+      <div class="bub me">haan sahi hai</div>
+      <div class="bub">Ho gaya. Delivery Sat 26 Dec, subah ko book hai.</div></div>
   </section>
-  <h2>How it works</h2>
-  <div class="steps">
-    <div class="card"><h3>1. Reach out</h3><p>A failed delivery arrives from the TMS. The customer gets a message that fits the reason, in English, Hinglish, Hindi or Tamil.</p></div>
-    <div class="card"><h3>2. Understand and confirm</h3><p>The agent works out what they want, repeats it back, and waits for a clear yes.</p></div>
-    <div class="card"><h3>3. Write back once</h3><p>One idempotent write goes to the TMS. A retry can never book the same re-attempt twice.</p></div>
-  </div>
-  <h2>Try it in a minute</h2>
-  <div class="steps">
-    <div class="card"><h3>1. Sign in</h3><p>Open the console with the test login from the README. Failed deliveries from the sandbox are already waiting.</p></div>
-    <div class="card"><h3>2. Open a customer chat</h3><p>Pick a shipment, press <b>Open customer chat</b>, and reply like a customer: "kal shaam", "haan", or in Hindi or Tamil.</p></div>
-    <div class="card"><h3>3. Watch it land</h3><p>The console shows the chat, the write to the TMS and the report. Press <b>Take over</b> to reply as a person.</p></div>
-  </div>
-  <h2>Built to be safe</h2>
-  <ul class="safe">
-    <li>Nothing is written until the customer says yes.</li><li>Every reply is a fixed template. The system cannot promise a refund or discount.</li>
-    <li>STOP ends messaging for that customer across all their orders.</li><li>Phone numbers are hashed and message text is masked.</li>
-    <li>After one reminder, or three messages it cannot understand, the chat goes to a person. Abuse gets a polite close.</li><li>Every chat has a full timeline, including each write to the TMS.</li>
-  </ul>
+
+  <section class="rv"><span class="eyebrow">THE PROBLEM</span><h2>Most failed deliveries are one message away from fixed.</h2>
+    <div class="row g4">
+      <div class="card tile"><b class="n">2,000</b><p>failed attempts in the pilot pack, over 6 days</p></div>
+      <div class="card tile"><b class="n">38%</b><p>were "customer not reachable". Address problems come next at 23%</p></div>
+      <div class="card tile"><b class="n">100%</b><p>cash on delivery, median order about ₹899</p></div>
+      <div class="card tile"><b class="n">7 in 10</b><p>sample chats were not in English: Hinglish, Hindi and Tamil</p></div>
+    </div></section>
+
+  <section id="how" class="rv"><span class="eyebrow">HOW IT WORKS</span><h2>One chat, one correct change.</h2>
+    <p class="lead">The agent reads what the customer wants. Fixed rules decide what to do. Every sentence the customer sees is a template, so it can never promise a refund or a discount.</p>
+    <div class="row g3">
+      <div class="card tile step"><span class="no">1</span><h3>Reach out</h3><p>A failed attempt arrives. The customer gets a message that fits the reason, in their language.</p></div>
+      <div class="card tile step"><span class="no">2</span><h3>Understand and confirm</h3><p>Day, time, address and pincode can arrive in any order. The agent repeats the change back and waits for a clear yes.</p></div>
+      <div class="card tile step"><span class="no">3</span><h3>Write back once</h3><p>One idempotent write goes to the delivery system. A retry can never book the same re-attempt twice.</p></div>
+    </div></section>
+
+  <section id="languages" class="rv"><span class="eyebrow">LANGUAGES</span><h2>The same confirmation, the way the customer talks.</h2>
+    <div class="row g4">
+      <div class="card tile lang"><span class="tag">English</span><div class="bub">Please confirm: deliver on Fri 25 Dec, evening. Yes or no?</div></div>
+      <div class="card tile lang"><span class="tag">Hinglish</span><div class="bub">Confirm karein: delivery Fri 25 Dec, shaam. Haan ya nahi?</div></div>
+      <div class="card tile lang"><span class="tag">हिंदी</span><div class="bub">पुष्टि करें: डिलीवरी Fri 25 Dec, शाम। हाँ या नहीं?</div></div>
+      <div class="card tile lang"><span class="tag">தமிழ்</span><div class="bub">உறுதிசெய்யுங்கள்: Fri 25 Dec, மாலை அன்று டெலிவரி. ஆம் அல்லது இல்லை?</div></div>
+    </div></section>
+
+  <section id="desk" class="rv split"><div><span class="eyebrow">FOR THE OPS DESK</span><h2>Every chat visible. Any chat yours to take.</h2>
+    <p class="lead">Filter by state or reason, read the whole conversation, take over, and reply as a person. The report shows what was rescued and what it cost.</p>
+    <ul class="ticks"><li>Take over any chat. The bot goes quiet, STOP still works.</li><li>Customers waiting for a person are told when to expect a reply.</li><li>A timeline for each shipment, including every write to the delivery system.</li><li>Rescue rate by reason, language and brand.</li></ul></div>
+    <div class="card desk" aria-label="Example of the console">
+      <div class="top"><div class="st"><b>21</b>Contacted</div><div class="st"><b>8</b>Rescued</div><div class="st"><b>38%</b>Rate</div></div>
+      <div class="r"><span>DLVS…24<small>customer not reachable · hinglish</small></span><span class="chip human">human</span></div>
+      <div class="r"><span>DLVS…B3<small>address issue · en</small></span><span class="chip resolved">resolved</span></div>
+      <div class="r"><span>DLVS…A1<small>cod not ready · hi</small></span><span class="chip confirming">confirming</span></div>
+      <div class="r"><span>DLVS…17<small>customer refused · en</small></span><span class="chip opted_out">opted out</span></div>
+      <p class="fine" style="margin:.6rem 0 0">Example layout, not live data.</p></div></section>
+
+  <section id="safe" class="rv"><span class="eyebrow">SAFETY</span><h2>Built so customers can trust it.</h2>
+    <div class="row g3">
+      <div class="card tile"><h3>Nothing without a yes</h3><p>Every change is read back first. Silence is not consent.</p></div>
+      <div class="card tile"><h3>STOP is immediate</h3><p>In any language, for all of a customer's orders, even after a takeover.</p></div>
+      <div class="card tile"><h3>No promises</h3><p>Refund and discount requests get a fixed answer and go back to the delivery question.</p></div>
+      <div class="card tile"><h3>Personal data</h3><p>Phone numbers are hashed, keys are encrypted and stored messages are masked.</p></div>
+      <div class="card tile"><h3>Locked doors</h3><p>Signed login, lock-out after wrong passwords, same-site checks, and private pages are never cached.</p></div>
+      <div class="card tile"><h3>For everyone</h3><p>Listen to any reply, say "repeat", or talk hands-free in Call mode. Track shows the order's own timeline.</p></div>
+    </div></section>
+
+  <div class="band rv"><h2>See it work in a minute.</h2><p>Sign in, open a failed delivery, and reply as the customer. Then read the story behind every choice.</p>
+    <a class="solid" href="/login">Sign in to the console</a><a href="https://ashish-doing.github.io/NDR_rescue/">Why we built it this way</a></div>
 </main>
-<footer>Pilot build on the TMS sandbox. No real customers or messages.</footer>
+<footer><span id="p3">Redeliver</span> · pilot build for India AI Open Round 2 · <a href="https://github.com/ashish-doing/NDR_rescue">Source</a> · <a href="/docs">API</a></footer>
 <script>
 fetch("/api/public").then(r => r.json()).then(c => {
-  for (const id of ["p", "p2"]) document.getElementById(id).textContent = c.product;
+  for (const id of ["p", "p2", "p3"]) document.getElementById(id).textContent = c.product;
   document.getElementById("t").textContent = c.tagline; document.title = c.product;
   document.getElementById("dot").textContent = c.product[0]; document.documentElement.style.setProperty("--brand", c.accent);
 }).catch(() => {});
+const show = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); show.unobserve(e.target); } }), {threshold: .08});
+document.querySelectorAll(".rv").forEach(s => show.observe(s));
 </script>

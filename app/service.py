@@ -252,6 +252,6 @@ async def tick():
                 conv["last_bot_at"] = now()
                 stamp = datetime.now(IST)
                 log(conv["id"], "bot", agent.followup(conv, stamp.date(), stamp.hour)
-                    or say(f"open_{conv['reason']}", conv["language"], brand=conv["data"]["brand"]))
+                    or say("nudge", conv["language"]) + say(f"open_{conv['reason']}", conv["language"], brand=conv["data"]["brand"]))
             save(conv)
     return remaining

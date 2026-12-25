@@ -198,6 +198,12 @@ EVENT_NAMES = {"DELIVERY_FAILED": "Delivery attempt failed", "REATTEMPT_SCHEDULE
                "ADDRESS_UPDATED": "Address updated", "RTO_INITIATED": "Return started", "PAYMENT_MODE_CHANGED": "Switched to online payment"}
 
 
+def _plain(detail):
+    """CUSTOMER_NOT_REACHABLE becomes "customer not reachable"; free text stays as it is."""
+    detail = detail or ""
+    return detail.replace("_", " ").lower() if detail.replace("_", "").isupper() else detail
+
+
 @app.get("/api/chat/{conv_id}/track")
 async def chat_track(conv_id: str):
     """The shipment's own timeline from the TMS, so the customer sees what is booked and what happened."""
@@ -208,7 +214,7 @@ async def chat_track(conv_id: str):
     except (TMSError, TMSUnavailable):
         raise HTTPException(502, "Tracking is not available right now")
     return [{"at": e.get("at"), "event": EVENT_NAMES.get(e.get("event"), str(e.get("event", "")).replace("_", " ").capitalize()),
-             "detail": e.get("detail") or ""} for e in ship.get("timeline", [])]
+             "detail": _plain(e.get("detail"))} for e in ship.get("timeline", [])]
 
 
 class Language(BaseModel):
