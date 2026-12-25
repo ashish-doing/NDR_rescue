@@ -106,3 +106,52 @@ def test_when_is_my_delivery_after_booking_gets_the_booking_not_a_handoff():
         info = web.post(url, json={"text": "when will it come?"}).json()["messages"][0]["text"]
         assert "booked" in info
         assert calls.count(("POST", "/v1/shipments/A1/reattempt")) >= 1
+
+
+def _chat(web, key):
+    service.clients[digest(key)] = TMSClient("http://tms", key, transport=httpx.MockTransport(fake))
+    conv = web.post("/api/eval/conversations", json={"awb": "A1", "tms_api_key": key}).json()
+    url = f"/api/eval/conversations/{conv['conversation_id']}/messages"
+    return conv, url, lambda t: web.post(url, json={"text": t}).json()["messages"]
+
+
+def test_thanks_and_bye_after_booking_do_not_go_to_a_human():
+    with TestClient(app) as web:
+        conv, url, say_ = _chat(web, "n1")
+        say_("tomorrow evening works"); say_("yes")
+        for text in ("ok bye", "thanks", "ok got it", "धन्यवाद"):
+            reply = say_(text)[0]["text"]
+            assert "team" not in reply.lower() and "टीम" not in reply, text
+        assert service.load(conv["conversation_id"])["state"] == "resolved"
+
+
+def test_status_after_booking_in_hindi_script_and_live_status_text():
+    with TestClient(app) as web:
+        conv, url, say_ = _chat(web, "n2")
+        say_("tomorrow evening works"); say_("yes")
+        assert "Current status" in say_("is my order picked up?")[0]["text"]
+        assert "अभी की स्थिति" in say_("मेरा ऑर्डर हुआ कि नहीं")[0]["text"]
+
+
+def test_status_before_booking_says_not_confirmed_then_asks_again():
+    with TestClient(app) as web:
+        conv, url, say_ = _chat(web, "n3")
+        text = say_("hello mera order ka status kya hai")[0]["text"]
+        assert text.startswith("Abhi aapki delivery confirm nahi hui hai") or text.startswith("Your delivery is not confirmed yet")
+        assert "Sunday" in text or "din" in text
+
+
+def test_hello_three_times_is_not_three_misses():
+    with TestClient(app) as web:
+        conv, url, say_ = _chat(web, "n4")
+        for _ in range(4):
+            say_("hello")
+        assert service.load(conv["conversation_id"])["state"] == "open"
+
+
+def test_chat_info_has_strip_text():
+    with TestClient(app) as web:
+        conv, url, say_ = _chat(web, "n5")
+        assert "delivery day" in web.get(f"/api/chat/{conv['conversation_id']}/info").json()["strip"]
+        say_("tomorrow evening works"); say_("yes")
+        assert web.get(f"/api/chat/{conv['conversation_id']}/info").json()["strip"].startswith("Done: Delivery ")

@@ -50,7 +50,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | G2 Config per brand | Done | `app/brands.json` |
 | Bonus: pincode check, Hindi and Tamil script | Done | |
 | Bonus: voice | Browser voice on the chat page (Chrome/Edge): Speak (dictate), Call (hands-free call screen: it listens, speaks each reply, listens again), a listen button on every reply and a Repeat chip. Tested with a faked microphone and speaker only, not with real hardware. Phone call webhook for Twilio, tested with simulated webhooks only | `app/static/chat.html`, `app/voice.py` |
-| Customer extras | Track button (the TMS timeline for the order), "repeat" says the last message again, "when will it come" after booking repeats the booking, "talk to a human" hands off, and a customer waiting for a person is told when to expect a reply (`REPLY_ETA_HOURS`, an assumption) | `app/service.py`, `app/agent.py` |
+| Customer extras | Track button (the TMS timeline for the order), "repeat" says the last message again, "where is my order" after booking answers from the delivery system's live timeline, "ok / thanks / bye" gets a polite close and no ticket for the team, asking for status before anything is booked says "not confirmed yet" and asks for the day again, a status bar under the chat header shows where the order stands, spoken replies read full day and month names, "talk to a human" hands off, and a customer waiting for a person is told when to expect a reply (`REPLY_ETA_HOURS`, an assumption) | `app/service.py`, `app/agent.py` |
 | Console login | A sign-in form with a signed cookie session (12 hours). Sign out cancels it on the server. Pages open only with the cookie; scripts can still use Basic auth on the API | `app/main.py`, `app/static/login.html` |
 
 ## Tech stack
@@ -135,7 +135,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ## Tests
 
 ```bash
-python -m pytest                                   # 97 tests, offline
+python -m pytest                                   # 102 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md
 python scripts/try.py                               # type your own sentences, no network needed
@@ -160,7 +160,7 @@ app/
   brands.py       per-brand settings (+ brands.json)
   db.py security.py config.py
   static/         chat.html, console.html
-tests/            97 tests, plus fake_tms.py
+tests/            102 tests, plus fake_tms.py
 scripts/          eval.py, live_check.py, phrase_report.py, try.py, probe.py
 docs/             discovery.md, phrases.md
 ```
@@ -180,6 +180,10 @@ docs/             discovery.md, phrases.md
 - Claude (Anthropic) helped plan the design, wrote the first version of the code, tests and docs, and pushed commits to this repo.
 - I ran the sandbox probe, the deployment and the live checks, and I review every change.
 - The rules, templates and tests were reviewed against the 300 sample conversations and the kick-off transcript.
+
+## Brand names
+
+Brand names such as Wakefit, boAt, Mamaearth, Plum and Lenskart Lite come from the pilot pack's sample data and are used only as test data. They belong to their owners; no affiliation or endorsement is implied.
 
 ## Author
 

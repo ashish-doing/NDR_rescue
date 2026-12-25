@@ -58,11 +58,40 @@ T = {
  "stopped": {"en": "You are opted out. We will not message you again.", "hinglish": "Aapko opt out kar diya. Ab message nahi aayega.", "hi": "आपको हटा दिया गया है। अब संदेश नहीं आएगा।", "ta": "நீங்கள் விலகிவிட்டீர்கள். இனி செய்தி வராது."},
  "handoff": {"en": "Our team will take this up and contact you within {eta}.", "hinglish": "Hamari team aapse {eta} ke andar baat karegi.", "hi": "हमारी टीम {eta} के अंदर आपसे बात करेगी।", "ta": "எங்கள் குழு {eta} க்குள் உங்களைத் தொடர்புகொள்ளும்."},
  "hold": {"en": "Our team has your message. They will reply within {eta}. No need to send it again.", "hinglish": "Aapka message hamari team ke paas hai. Woh {eta} ke andar jawab denge. Dobara bhejne ki zaroorat nahi.", "hi": "आपका संदेश हमारी टीम के पास है। वे {eta} के अंदर जवाब देंगे। दोबारा भेजने की ज़रूरत नहीं।", "ta": "உங்கள் செய்தி எங்கள் குழுவிடம் உள்ளது. {eta} க்குள் பதிலளிப்பார்கள். மீண்டும் அனுப்ப வேண்டாம்."},
+
+ "thanks": {"en": "You are welcome! Have a good day.", "hinglish": "Shukriya! Aapka din accha rahe.", "hi": "धन्यवाद! आपका दिन शुभ हो।", "ta": "நன்றி! இனிய நாளாக அமையட்டும்."},
+ "not_booked": {"en": "Your delivery is not confirmed yet. ", "hinglish": "Abhi aapki delivery confirm nahi hui hai. ", "hi": "अभी आपकी डिलीवरी तय नहीं हुई है। ", "ta": "உங்கள் டெலிவரி இன்னும் உறுதியாகவில்லை. "},
+ "status_now": {"en": "Current status: {event}. {booked}", "hinglish": "Abhi ka status: {event}. {booked}", "hi": "अभी की स्थिति: {event}। {booked}", "ta": "தற்போதைய நிலை: {event}. {booked}"},
+}
+
+# What the courier system last said, in plain words (keys are the TMS event names).
+EVENTS = {
+ "DELIVERY_FAILED": {"en": "the delivery attempt failed and a new slot is needed", "hinglish": "delivery attempt fail hua tha, naye slot ka intezaar hai",
+                     "hi": "डिलीवरी की कोशिश असफल रही, नए स्लॉट का इंतज़ार है", "ta": "டெலிவரி முயற்சி தோல்வி, புதிய நேரம் தேவை"},
+ "REATTEMPT_SCHEDULED": {"en": "a new delivery is booked, not out for delivery yet", "hinglish": "nayi delivery book hai, abhi out for delivery nahi hui",
+                         "hi": "नई डिलीवरी तय है, अभी डिलीवरी के लिए निकली नहीं है", "ta": "புதிய டெலிவரி உறுதியானது, இன்னும் டெலிவரிக்குப் புறப்படவில்லை"},
+ "ADDRESS_UPDATED": {"en": "your address is updated", "hinglish": "address update ho gaya hai", "hi": "पता अपडेट हो गया है", "ta": "முகவரி புதுப்பிக்கப்பட்டது"},
+ "RTO_INITIATED": {"en": "the return has started", "hinglish": "return shuru ho gaya hai", "hi": "वापसी शुरू हो गई है", "ta": "திரும்பப் பெறுதல் தொடங்கியது"},
+ "PAYMENT_MODE_CHANGED": {"en": "switched to online payment", "hinglish": "online payment pe switch ho gaya hai", "hi": "ऑनलाइन भुगतान पर बदल दिया गया है", "ta": "ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது"},
+}
+BOOKED = {"en": "Delivery: {date}, {slot}.", "hinglish": "Delivery: {date}, {slot}.", "hi": "डिलीवरी: {date}, {slot}।", "ta": "டெலிவரி: {date}, {slot}."}
+
+# The thin bar under the chat header, so the customer always sees where their order stands.
+STRIP = {
+ "open": {"en": "Pick a new delivery day and time", "hinglish": "Naya din aur time chunein", "hi": "नया दिन और समय चुनें", "ta": "புதிய நாள், நேரத்தைத் தேர்ந்தெடுக்கவும்"},
+ "confirming": {"en": "Waiting for your yes or no", "hinglish": "Aapki haan ya nahi ka intezaar", "hi": "आपकी हाँ या ना का इंतज़ार", "ta": "உங்கள் ஆம் அல்லது இல்லைக்காகக் காத்திருக்கிறோம்"},
+ "human": {"en": "With our team, reply within {eta}", "hinglish": "Hamari team ke paas, {eta} mein jawab", "hi": "हमारी टीम के पास, {eta} में जवाब", "ta": "எங்கள் குழுவிடம் உள்ளது, {eta} பதில்"},
+ "opted_out": {"en": "Messages stopped", "hinglish": "Messages band hain", "hi": "संदेश बंद हैं", "ta": "செய்திகள் நிறுத்தப்பட்டன"},
+ "closed": {"en": "Chat closed", "hinglish": "Chat band hai", "hi": "चैट बंद है", "ta": "அரட்டை முடிந்தது"},
+ "done": {"en": "Done: {what}", "hinglish": "Ho gaya: {what}", "hi": "हो गया: {what}", "ta": "முடிந்தது: {what}"},
+}
+DONE_WHAT = {
+ "address": EVENTS["ADDRESS_UPDATED"], "prepaid": EVENTS["PAYMENT_MODE_CHANGED"], "rto": EVENTS["RTO_INITIATED"],
 }
 
 
-ETA = {"en": "{h} working hours (9 am to 8 pm, Mon to Sat)",
-       "hinglish": "{h} working ghante (subah 9 se raat 8 baje, Mon se Sat)",
+ETA = {"en": "{h} working hours (9 am to 8 pm, Monday to Saturday)",
+       "hinglish": "{h} working ghante (subah 9 se raat 8 baje, Monday se Saturday)",
        "hi": "{h} कार्य घंटे (सुबह 9 से रात 8 बजे, सोम से शनि)",
        "ta": "{h} வேலை நேரம் (காலை 9 முதல் இரவு 8 வரை, திங்கள் முதல் சனி)"}
 
@@ -85,3 +114,33 @@ def say(key, lang, **values):
         elif k == "slot" and v in SLOT_NAMES:
             values[k] = SLOT_NAMES[v].get(lang, v)
     return T[key].get(lang, T[key]["en"]).format(**values)
+
+
+def status_now(lang, timeline, booked):
+    """Plain-words status from the courier system's own timeline. Nothing here is guessed."""
+    lang = lang if lang in ETA else "en"
+    latest = max(timeline, key=lambda e: str(e.get("at", ""))) if timeline else None
+    code = latest.get("event") if latest else None
+    if booked and code in (None, "DELIVERY_FAILED"):        # our own booking is newer than the failed attempt
+        code = {"reattempt": "REATTEMPT_SCHEDULED", "address": "ADDRESS_UPDATED", "prepaid": "PAYMENT_MODE_CHANGED", "rto": "RTO_INITIATED"}.get(booked[0], code)
+    event = EVENTS.get(code, {}).get(lang) or EVENTS["DELIVERY_FAILED"][lang]
+    line = ""
+    if booked and booked[0] == "reattempt":
+        line = BOOKED[lang].format(**{k: (SLOT_NAMES[v][lang] if k == "slot" and v in SLOT_NAMES else
+                                         pretty_date(v) if k == "date" else v) for k, v in booked[1].items()})
+    return T["status_now"][lang].format(event=event, booked=line).strip()
+
+
+def strip(state, lang, booked=None):
+    """Short line for the bar under the chat header."""
+    lang = lang if lang in ETA else "en"
+    if state == "resolved":
+        name, payload = booked or (None, {})
+        if name == "reattempt":
+            what = BOOKED[lang].format(date=pretty_date(payload["date"]), slot=SLOT_NAMES[payload["slot"]][lang]).rstrip(".।").replace(": ", " ", 1)
+            return STRIP["done"][lang].format(what=what)
+        if name in DONE_WHAT:
+            return STRIP["done"][lang].format(what=DONE_WHAT[name][lang])
+        return ""
+    row = STRIP.get(state)
+    return row[lang].format(eta=ETA[lang].split(" (")[0].format(h=config.REPLY_ETA_HOURS)) if row else ""

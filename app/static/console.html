@@ -26,7 +26,7 @@
 }
 </style>
 <nav class="nav"><b id="product">Redeliver</b><small id="tagline">Failed delivery recovery</small>
-  <span class="links"><a href="/">Home</a><a href="/console" aria-current="page">Console</a><a href="/report">Report</a></span><span class="who"><b id="who"></b> <a href="#" id="out">Sign out</a></span></nav>
+  <span class="links"><a href="/">Home</a><a href="/console" aria-current="page">Console</a><a href="/report">Report</a></span><span class="who"><button type="button" class="usr" id="usr" aria-haspopup="menu" aria-expanded="false"><b id="who"></b><i aria-hidden="true">▾</i></button><span class="menu" id="menu" role="menu" hidden><a href="#" id="out" role="menuitem">Sign out</a></span></span></nav>
 <main class="wrap">
   <div id="stats"></div>
   <div id="bar">
@@ -122,6 +122,10 @@ fetch("/api/ops/config").then(r => r.json()).then(c => {
   document.documentElement.style.setProperty("--brand", c.accent); canCall = c.calls;
 });
 fetch("/api/ops/me").then(r => r.ok ? r.json() : Promise.reject()).then(m => { document.getElementById("who").textContent = m.name; }).catch(() => { location.href = "/login"; });
+const usr = document.getElementById("usr"), menu = document.getElementById("menu");
+usr.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; usr.setAttribute("aria-expanded", String(!menu.hidden)); };
+document.addEventListener("click", () => { menu.hidden = true; usr.setAttribute("aria-expanded", "false"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { menu.hidden = true; usr.setAttribute("aria-expanded", "false"); } });
 document.getElementById("out").onclick = async e => { e.preventDefault(); await fetch("/api/logout", {method: "POST"}); location.href = "/login"; };
 metrics(); refresh(); setInterval(() => { refresh(); load(); metrics(); }, 5000);
 </script>

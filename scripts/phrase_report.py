@@ -98,7 +98,7 @@ CASES = [
  ("Return", CR, ["ye order meri bahan ne kiya tha, mujhe nahi lena", YES], ("rto",)),
  ("Return", CR, ["return kar do", YES], ("rto",)),
  ("Return", CR, ["Maine order hi nahi kiya. Cancel karo", "Haan sahi hai"], ("rto",)),
- ("Return", CR, ["mera order nahi aaya abhi tak"], ask("ask_day")),
+ ("Return", CR, ["mera order nahi aaya abhi tak"], ask("not_booked")),
  ("Return", CR, ["cancel mat karo, kal bhej do"], ask("ask_slot")),
  # ---- discount and refund: never promised ----
  ("No promise", CR, ["refund chahiye"], ("no_offer",)),
@@ -127,7 +127,7 @@ CASES = [
  ("Off topic", NR, ["weather kaisa hai"], ("redirect",)),
  ("Unclear", NR, ["kya?"], ask("ask_day")),
  ("Unclear", NR, ["kaun bol raha hai"], ask("ask_day")),
- ("Unclear", NR, ["mera order kahan hai"], ask("ask_day")),
+ ("Unclear", NR, ["mera order kahan hai"], ask("not_booked")),
  ("Unclear", NR, ["hello"], ask("ask_day")),
  ("Unclear", NR, ["kya?", "hmm", "pata nahi"], ("handoff",)),
  # ---- Hindi script, Tamil, English ----
@@ -219,7 +219,7 @@ def show(what):
                 "ask_day_slot": "ask for the day (time already noted)", "ask_pincode": "ask for the pincode",
                 "day_out": "say the day is outside the booking window", "no_sunday": "say there is no Sunday delivery",
                 "today_over": "say nothing is left today", "slot_info": "explain the three slots",
-                "bad_pincode": "reject the pincode"}.get(what[1], what[1])
+                "bad_pincode": "reject the pincode", "not_booked": "say it is not confirmed yet, then ask for the day"}.get(what[1], what[1])
     return {"prepaid": "switch to prepaid", "rto": "return to origin", "stop": "opt out, say nothing more",
             "no_offer": "refuse discount or refund politely", "goodbye": "close politely, write nothing",
             "redirect": "steer back to delivery", "handoff": "hand over to ops",

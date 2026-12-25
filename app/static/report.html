@@ -9,7 +9,7 @@ section{padding:1rem}h2{font-size:.95rem;margin:0 0 .7rem;color:var(--mute);font
 .fill{background:var(--brand);height:100%;min-width:2px}.num{color:var(--mute);font-size:.82rem;white-space:nowrap}.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:capitalize}
 .note{color:var(--mute);margin:1rem 0 0;font-size:.85rem}
 </style>
-<nav class="nav"><b id="product">Redeliver</b><small>Report</small><span class="links"><a href="/">Home</a><a href="/console">Console</a><a href="/report" aria-current="page">Report</a></span><span class="who"><b id="who"></b> <a href="#" id="out">Sign out</a></span></nav>
+<nav class="nav"><b id="product">Redeliver</b><small>Report</small><span class="links"><a href="/">Home</a><a href="/console">Console</a><a href="/report" aria-current="page">Report</a></span><span class="who"><button type="button" class="usr" id="usr" aria-haspopup="menu" aria-expanded="false"><b id="who"></b><i aria-hidden="true">▾</i></button><span class="menu" id="menu" role="menu" hidden><a href="#" id="out" role="menuitem">Sign out</a></span></span></nav>
 <main class="wrap"><div id="top"></div><div class="grid" id="parts"></div>
 <p class="note">Rescued means a change was written to the delivery system (new slot, new address or switch to online payment). It does not mean the parcel was delivered. Cost uses placeholder rates.</p></main>
 <script>
@@ -37,5 +37,9 @@ fetch("/api/ops/report").then(r => r.json()).then(r => {
 fetch("/api/ops/config").then(r => r.json()).then(c => { document.getElementById("product").textContent = c.product; document.documentElement.style.setProperty("--brand", c.accent); document.title = c.product + " report"; });
 
 fetch("/api/ops/me").then(r => r.ok ? r.json() : Promise.reject()).then(m => { document.getElementById("who").textContent = m.name; }).catch(() => { location.href = "/login"; });
+const usr = document.getElementById("usr"), menu = document.getElementById("menu");
+usr.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; usr.setAttribute("aria-expanded", String(!menu.hidden)); };
+document.addEventListener("click", () => { menu.hidden = true; usr.setAttribute("aria-expanded", "false"); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") { menu.hidden = true; usr.setAttribute("aria-expanded", "false"); } });
 document.getElementById("out").onclick = async e => { e.preventDefault(); await fetch("/api/logout", {method: "POST"}); location.href = "/login"; };
 </script>

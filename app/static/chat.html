@@ -7,6 +7,7 @@ body { height: 100dvh; display: flex; flex-direction: column; background: var(--
 #top b { display: block; line-height: 1.2; } #top small { opacity: .85; }
 #top select { margin-left: auto; background: rgba(255, 255, 255, .18); color: inherit; border-color: transparent; min-height: 2.25rem; padding: 0.3rem 0.5rem; }
 #top select option { color: #14213d; }
+#strip { background: var(--soft); color: var(--ink); text-align: center; font-size: .85rem; padding: .35rem 1rem; border-bottom: 1px solid var(--line); } #strip[hidden] { display: none; }
 #log { flex: 1; overflow: auto; padding: 1rem; max-width: 46rem; width: 100%; margin: 0 auto; scroll-behavior: smooth; }
 .m { max-width: 85%; width: fit-content; margin: 0.35rem 0; padding: 0.55rem 0.8rem; border-radius: 1rem 1rem 1rem 0.25rem; background: var(--them); box-shadow: var(--shadow); white-space: pre-wrap; overflow-wrap: anywhere; }
 .m.customer { margin-left: auto; background: var(--me); border-radius: 1rem 1rem 0.25rem 1rem; } .m.ops { background: var(--ops); }
@@ -36,6 +37,7 @@ body.gone #log, body.gone #dock { display: none; } body.gone #gone { display: bl
 </style>
 <div id="top"><span id="dot">D</span><div><b id="name">Delivery chat</b><small>Delivery assistant</small></div>
   <select id="vl" title="Language" aria-label="Language"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select></div>
+<div id="strip" hidden></div>
 <div id="callUI" hidden role="dialog" aria-label="Voice call"><div id="cwho"><b id="cname">Delivery assistant</b><small id="ctime">00:00</small></div>
   <div id="ring" class="think"><span></span><span></span><i id="cav">D</i></div><p id="cs" role="status">Connecting</p><p id="cap"></p><p id="heard"></p>
   <div id="cbtns"><button type="button" id="cmute" class="ghost">Mute</button><button type="button" id="cend">End call</button></div></div>
@@ -52,6 +54,8 @@ const CHIPS = {
   hi: ["कल सुबह", "कल शाम", "हाँ", "नहीं", "ऑनलाइन भुगतान", "दोबारा बोलें"],
   ta: ["நாளை காலை", "நாளை மாலை", "ஆம்", "இல்லை", "ஆன்லைன் கட்டணம்", "மீண்டும் சொல்லுங்கள்"]};
 const VOICE = {en: "en-IN", hinglish: "hi-IN", hi: "hi-IN", ta: "ta-IN"}, lang = () => VOICE[sel.value];
+// Hinglish is Hindi in English letters: an Indian-English voice reads it far more naturally than a Hindi voice does.
+const SAY = {en: "en-IN", hinglish: "en-IN", hi: "hi-IN", ta: "ta-IN"};
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = document.getElementById("mic");
 let shown = 0, voiceOn = false;
 const clock = iso => { try { return new Date(iso).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); } catch { return ""; } };
@@ -67,14 +71,34 @@ function chips() {
 let callMode = false, listening = false, muted = false, rec = null, pending = false, waitTimer = null, clockTimer = null;
 const $ = n => document.getElementById(n), callBtn = $("call");
 const ring = $("ring"), status = (text, mode) => { $("cs").textContent = text; ring.className = mode || "think"; };
-function voiceFor() {
-  const want = lang().toLowerCase(), all = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().replace("_", "-").startsWith(want.slice(0, 2)));
-  return all.find(v => v.lang.toLowerCase().replace("_", "-") === want && /google|natural|neural|online/i.test(v.name)) || all.find(v => v.lang.toLowerCase().replace("_", "-") === want) || all[0];
+const DAYS = {Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday"},
+  MONTHS = {Jan: "January", Feb: "February", Mar: "March", Apr: "April", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December"};
+// Turn what is on screen into what a person would say aloud: no abbreviations, times in words.
+function speakable(text) {
+  return text.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, m => DAYS[m]).replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, m => MONTHS[m])
+    .replace(/\b(\d{1,2})\s?(am|AM)\b/g, "$1 in the morning").replace(/\b(\d{1,2})\s?(pm|PM)\b/g, (m, h) => h < 6 || h == 12 ? h + " in the afternoon" : h + " in the evening")
+    .replace(/\bSTOP\b/g, "stop").replace(/\bCOD\b/g, "cash on delivery").replace(/\bPIN\b/gi, "pin").replace(/₹\s?/g, "rupees ").replace(/\s+/g, " ").trim();
 }
+let voices = [], talking = false, spoken = 0;
+const loadVoices = () => { voices = speechSynthesis.getVoices(); };
+if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function voiceFor() {                       // best installed voice for the language: natural/online ones first
+  const want = SAY[sel.value].toLowerCase(), norm = v => v.lang.toLowerCase().replace("_", "-");
+  const score = v => (norm(v) === want ? 4 : 0) + (/natural|neural|online/i.test(v.name) ? 3 : 0) + (/google/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  return voices.filter(v => norm(v).startsWith(want.slice(0, 2))).sort((a, b) => score(b) - score(a))[0];
+}
+function stopSpeak() { spoken++; talking = false; if (window.speechSynthesis) speechSynthesis.cancel(); }
 function speak(text, done) {
   if (!window.speechSynthesis) return done && done();
-  const u = new SpeechSynthesisUtterance(text); u.lang = lang(); const v = voiceFor(); if (v) u.voice = v; u.rate = 0.95;
-  if (done) { u.onend = done; u.onerror = done; } speechSynthesis.speak(u);
+  const mine = ++spoken, parts = speakable(text).split(/(?<=[.!?।])\s+/).filter(Boolean), v = voiceFor();
+  speechSynthesis.cancel(); talking = true;
+  const next = i => {                       // one sentence at a time, with a short breath between
+    if (mine !== spoken) return;
+    if (i >= parts.length) { talking = false; return done && done(); }
+    const u = new SpeechSynthesisUtterance(parts[i]); u.lang = SAY[sel.value]; if (v) u.voice = v; u.rate = 1.08; u.pitch = 1;
+    u.onend = u.onerror = () => setTimeout(() => next(i + 1), 220); speechSynthesis.speak(u);
+  };
+  next(0);
 }
 function listen() {
   if (!SR || listening || (callMode && muted)) return;
@@ -93,14 +117,14 @@ function listen() {
   };
   r.onend = () => {
     listening = false; mic.classList.remove("on"); mic.textContent = "Speak";
-    if (callMode && !got && !muted && !speechSynthesis.speaking) setTimeout(() => { if (callMode && !pending) listen(); }, 600);
+    if (callMode && !got && !muted && !talking) setTimeout(() => { if (callMode && !pending) listen(); }, 600);
   };
   r.onerror = () => r.onend();
   try { r.start(); } catch { listening = false; }
 }
 function endCall() {
   callMode = false; pending = false; clearTimeout(waitTimer); clearInterval(clockTimer);
-  try { rec && rec.abort(); } catch {} speechSynthesis.cancel(); $("callUI").hidden = true;
+  try { rec && rec.abort(); } catch {} stopSpeak(); $("callUI").hidden = true;
 }
 if (!SR) { mic.style.display = "none"; callBtn.style.display = "none"; }
 else {
@@ -131,10 +155,12 @@ fetch(`/api/chat/${id}/info`).then(r => r.ok ? r.json() : Promise.reject(r.statu
   document.getElementById("name").textContent = i.name; document.getElementById("dot").textContent = i.name[0]; document.title = i.name + " delivery chat";
   document.documentElement.style.setProperty("--brand", i.color);
   for (const o of [...sel.options]) o.hidden = !i.languages.includes(o.value);
-  sel.value = i.language; chips();
+  sel.value = i.language; chips(); showStrip(i.strip);
   sel.onchange = () => { chips(); fetch(`/api/chat/${id}/language`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({lang: sel.value})}); };
 }).catch(gone);
+function showStrip(text) { const e = $("strip"); e.hidden = !text; e.textContent = text || ""; }
 async function load() {
+  fetch(`/api/chat/${id}/info`).then(r => r.ok ? r.json() : null).then(i => i && showStrip(i.strip)).catch(() => {});
   const r = await fetch(`/api/chat/${id}`);
   if (!r.ok) return gone(r.status);
   const list = await r.json();
@@ -143,7 +169,7 @@ async function load() {
     const t = document.createElement("small"); t.textContent = clock(e.at);
     if (e.kind !== "customer") {                 // a listen button on every reply, for people who find reading hard
       const l = document.createElement("button"); l.type = "button"; l.className = "listen"; l.textContent = "🔊"; l.title = "Listen"; l.setAttribute("aria-label", "Listen to this message");
-      const msg = e.text; l.onclick = () => { speechSynthesis.cancel(); speak(msg); }; t.append(" ", l);
+      const msg = e.text; l.onclick = () => { stopSpeak(); speak(msg); }; t.append(" ", l);
     }
     d.append(t); box.append(d);
     if (voiceOn && e.kind !== "customer") {

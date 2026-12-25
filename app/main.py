@@ -17,7 +17,7 @@ from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from app import brands, config, guard, service, voice
+from app import brands, config, guard, replies, service, voice
 from app.security import digest
 from app.db import conversations, engine, events, writes
 from app.tms import TMSError, TMSUnavailable
@@ -191,7 +191,8 @@ def chat_info(conv_id: str):
     brand = conv["data"]["brand"]
     chosen = brands.settings(brand)
     return {"name": chosen.get("display_name", brand), "color": brands.safe_color(chosen.get("color")),
-            "language": conv["language"], "languages": conv["data"].get("languages", ["en"])}
+            "language": conv["language"], "languages": conv["data"].get("languages", ["en"]),
+            "strip": replies.strip(conv["state"], conv["language"], conv["data"].get("booked"))}
 
 
 EVENT_NAMES = {"DELIVERY_FAILED": "Delivery attempt failed", "REATTEMPT_SCHEDULED": "Re-delivery booked",

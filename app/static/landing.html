@@ -102,7 +102,7 @@ footer { padding: 2rem clamp(1rem, 4vw, 2rem) 2.5rem; text-align: center; color:
   <div class="band rv"><h2>See it work in a minute.</h2><p>Sign in, open a failed delivery, and reply as the customer. Then read the story behind every choice.</p>
     <a class="solid" href="/login">Sign in to the console</a><a href="https://ashish-doing.github.io/NDR_rescue/">Why we built it this way</a></div>
 </main>
-<footer><span id="p3">Redeliver</span> · pilot build for India AI Open Round 2 · <a href="https://github.com/ashish-doing/NDR_rescue">Source</a> · <a href="/docs">API</a></footer>
+<footer><span id="p3">Redeliver</span> · pilot build for India AI Open Round 2 · <a href="https://github.com/ashish-doing/NDR_rescue">Source</a> · <a href="/docs">API</a><br><small>Brand names such as Wakefit, boAt and Mamaearth come from the pilot pack's sample data and are used only as test data. They belong to their owners; no affiliation or endorsement is implied.</small></footer>
 <script>
 fetch("/api/public").then(r => r.json()).then(c => {
   for (const id of ["p", "p2", "p3"]) document.getElementById(id).textContent = c.product;

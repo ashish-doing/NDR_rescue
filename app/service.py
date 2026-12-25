@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import agent, brands, config, llm, nlu
 from app.db import conversations, engine, events, now, opt_outs, writes
-from app.replies import say
+from app.replies import say, status_now
 from app.security import decrypt, digest, encrypt, mask
 from app.tms import TMSClient, TMSError, TMSUnavailable
 
@@ -141,6 +141,10 @@ async def write(conv, name, payload, write_id=None):
     return status
 
 
+def say_status(conv, timeline):
+    return status_now(conv["language"], timeline, conv["data"].get("booked"))
+
+
 def hold(conv):
     """The chat is with a person. If nobody has written to the customer yet, tell them when to expect a reply,
     at most once per HOLD_EVERY_MIN. After ops has replied, stay quiet."""
@@ -163,6 +167,10 @@ async def receive(conv_id, text):
             return None
         log(conv_id, "customer", mask(text, conv["data"]["names"]))
         if conv["state"] == "human" and not nlu.is_stop(text):   # STOP works even after takeover
+            if nlu.is_thanks_bye(text) and not nlu.asks_status(text):
+                reply = say("thanks", conv["language"])          # "ok thanks" is not a new request
+                log(conv_id, "bot", reply)
+                return [reply]
             return hold(conv)          # a person owns this chat: say so, with a time, then stay quiet
         if is_opted_out(conv["tenant"], conv["phone_hash"]):     # STOP said in another chat
             conv["state"] = "opted_out"
@@ -174,6 +182,17 @@ async def receive(conv_id, text):
                 log(conv_id, "bot", again)
                 return [again]
         tms = client_for(decrypt(conv["key_enc"]))
+        if (conv["state"] == "resolved" and (nlu.asks_status(text) or nlu.is_greeting(text))
+                and not nlu.wants_person(text) and not nlu.is_stop(text)):
+            conv["language"] = nlu.language(text, conv["language"])
+            try:                                                # a booked order asks "where is it?": answer from the TMS
+                ship = await tms.shipment(conv["awb"])
+                reply = say_status(conv, ship.get("timeline", []))
+                save(conv)
+                log(conv_id, "bot", reply)
+                return [reply]
+            except (TMSError, TMSUnavailable):
+                pass                                            # fall back to what we booked
         today = datetime.now(IST).date()
         pin, well_formed = nlu.pincode(text)
         ok = await pincode_serviceable(tms, pin) if well_formed else True

@@ -204,8 +204,20 @@ def wants_repeat(t):
 
 
 def asks_status(t):
-    return has(t, r"\bkab\b.*(aa|ayeg|aayeg|milega|tak|pahunch)|when (will|is|does|can)|\bstatus\b|where is my|kahan hai|"
-                  r"कब (आ|तक|मिल|पहुँच)|எப்போது")
+    return has(t, r"\bkab\b.*(aa|ayeg|aayeg|milega|tak|pahunch)|when (will|is|does|can)|\bstatus\b|where is my|\bkahan\b|\bkidhar\b|"
+                  r"\b(order|delivery|parcel|saman)\b.*\b(picked|pickup|dispatch\w*|shipped|out for delivery|hua|hui|hogaya|ho gaya|aaya|pahuncha)\b|"
+                  r"कब (आ|तक|मिल|पहुँच)|ऑर्डर.*(हुआ|हुई|कहाँ|स्टेटस|पिक)|स्टेटस|कहाँ|எப்போது|நிலை|எங்கே")
+
+
+def is_thanks_bye(t):
+    """"ok", "thanks", "bye", "got it": the customer is closing the chat, not asking for anything."""
+    return (len(t.split()) <= 6 and "?" not in t and not re.search(r"\d", t) and has(
+        t, r"\b(thanks|thank you|thank u|thx|ty|ok|okay|k|got it|noted|bye|goodbye|good night|take care|cool|great|nice|fine|alright|"
+           r"shukriya|dhanyavaad|dhanyawad|accha|acha|theek hai|thik hai|shukria)\b|धन्यवाद|शुक्रिया|ठीक है|अच्छा|நன்றி|சரி"))
+
+
+def is_greeting(t):
+    return len(t.split()) <= 3 and has(t, r"^\W*(hi+|hello+|hey+|hola|namaste|namaskar|vanakkam|good (morning|afternoon|evening))\b|^\W*(नमस्ते|नमस्कार|வணக்கம்)")
 
 
 def wants_person(t):

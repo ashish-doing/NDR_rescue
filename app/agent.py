@@ -87,8 +87,13 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         conv["state"] = "closed"
         return Turn([say("goodbye", lang)])
     if conv["state"] == "resolved":
-        if nlu.asks_status(text) and data.get("booked") and not nlu.wants_person(text):
-            name, payload = data["booked"]      # "kab aa rahi hai": tell them what is booked
+        if nlu.wants_person(text):
+            conv["state"] = "human"
+            return Turn([say("handoff", lang)])
+        if nlu.is_thanks_bye(text) and not nlu.asks_status(text):
+            return Turn([say("thanks", lang)])  # "ok", "bye": not a request, so no ticket for the team
+        if (nlu.asks_status(text) or nlu.is_greeting(text)) and data.get("booked"):
+            name, payload = data["booked"]      # the service layer answers with the live status; this is the fallback
             return Turn([say(f"done_{name}", lang, **payload)])
         conv["state"] = "human"                 # a second change needs a person
         return Turn([say("handoff", lang)])
@@ -107,6 +112,10 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
 
     pin, well_formed = nlu.pincode(text)
     day, when = nlu.day_offset(text, today), nlu.slot(text)
+
+    if nlu.asks_status(text) and day is None and when is None and pin is None:
+        again = confirm(conv, *data["pending"]).replies[0] if conv["state"] == "confirming" and data.get("pending") else prompt_for(conv, today, hour)
+        return Turn([say("not_booked", lang) + again])      # nothing is booked yet: say so, then ask again
 
     if nlu.is_no(text) and day is not None and when is None and conv["state"] == "confirming":
         data.get("slot_parts", {}).pop("date", None)
@@ -186,6 +195,10 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
             return Turn([say("slot_passed", lang)])
         return confirm(conv, "reattempt", dict(parts))
 
+    if nlu.is_thanks_bye(text) or nlu.is_greeting(text):    # small talk is not a miss
+        if conv["state"] == "confirming" and data.get("pending"):
+            return confirm(conv, *data["pending"])
+        return Turn([prompt_for(conv, today, hour)])
     data["misses"] = data.get("misses", 0) + 1
     if data["misses"] >= 3:                     # stop looping, bring in a person
         conv["state"] = "human"
