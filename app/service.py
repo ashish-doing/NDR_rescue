@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app import agent, brands, config, llm, nlu
 from app.db import conversations, engine, events, now, opt_outs, writes
-from app.replies import say, status_now
+from app.replies import Said, say, status_now
 from app.security import decrypt, digest, encrypt, mask
 from app.tms import TMSClient, TMSError, TMSUnavailable
 
@@ -26,16 +26,24 @@ def client_for(key):
     return clients[tenant]
 
 
-def log(conv_id, kind, text):
+def log(conv_id, kind, text, speech=None, vlang=None):
     with engine.begin() as db:
-        db.execute(insert(events).values(conversation_id=conv_id, at=now(), kind=kind, text=text))
+        db.execute(insert(events).values(conversation_id=conv_id, at=now(), kind=kind, text=text, speech=speech, vlang=vlang))
 
 
-def last_bot_text(conv_id):
+def log_bot(conv_id, text, names=(), like=None):
+    """A bot message, with the spoken version that came with it (taken from `like` if the text was altered)."""
+    src = text if like is None else like
+    speech = getattr(src, "speech", None)
+    log(conv_id, "bot", mask(str(text), names), mask(speech, names) if speech else None, getattr(src, "vlang", None))
+
+
+def last_bot(conv_id):
+    """The last thing we said, as a Said (text plus how to speak it), or None."""
     with engine.begin() as db:
-        row = db.execute(select(events.c.text).where(events.c.conversation_id == conv_id, events.c.kind == "bot")
-                         .order_by(events.c.id.desc()).limit(1)).first()
-    return row[0] if row else ""
+        row = db.execute(select(events.c.text, events.c.speech, events.c.vlang).where(
+            events.c.conversation_id == conv_id, events.c.kind == "bot").order_by(events.c.id.desc()).limit(1)).first()
+    return Said(row[0], row[1], row[2]) if row else None
 
 
 def load(conv_id):
@@ -85,8 +93,10 @@ async def start(awb, key):
     if stopped:
         log(conv_id, "system", "Not messaged: customer opted out earlier")
         return conv_id, []
-    opening = brands.opening(brand, lang, say(f"open_{ndr['reason_code']}", lang, brand=brand))
-    log(conv_id, "bot", opening)
+    spoken = say(f"open_{ndr['reason_code']}", lang, brand=brand)
+    opening = brands.opening(brand, lang, spoken)
+    conv_names = customer.get("name", "").split()
+    log_bot(conv_id, opening, conv_names, like=spoken)
     work.set()
     return conv_id, [opening]
 
@@ -156,7 +166,7 @@ def hold(conv):
     conv["data"] = {**conv["data"], "held_at": now().isoformat()}
     save(conv)
     text = say("hold", conv["language"])
-    log(conv["id"], "bot", text)
+    log_bot(conv["id"], text, conv["data"]["names"])
     return [text]
 
 
@@ -169,7 +179,7 @@ async def receive(conv_id, text):
         if conv["state"] == "human" and not nlu.is_stop(text):   # STOP works even after takeover
             if nlu.is_thanks_bye(text) and not nlu.asks_status(text):
                 reply = say("thanks", conv["language"])          # "ok thanks" is not a new request
-                log(conv_id, "bot", reply)
+                log_bot(conv_id, reply, conv["data"]["names"])
                 return [reply]
             return hold(conv)          # a person owns this chat: say so, with a time, then stay quiet
         if is_opted_out(conv["tenant"], conv["phone_hash"]):     # STOP said in another chat
@@ -177,9 +187,9 @@ async def receive(conv_id, text):
             save(conv)
             return []
         if nlu.wants_repeat(text) and not nlu.is_stop(text):
-            again = last_bot_text(conv_id)
+            again = last_bot(conv_id)
             if again:                                           # for people who cannot read well: say it again
-                log(conv_id, "bot", again)
+                log_bot(conv_id, again, conv["data"]["names"])
                 return [again]
         tms = client_for(decrypt(conv["key_enc"]))
         if (conv["state"] == "resolved" and (nlu.asks_status(text) or nlu.is_greeting(text))
@@ -189,7 +199,7 @@ async def receive(conv_id, text):
                 ship = await tms.shipment(conv["awb"])
                 reply = say_status(conv, ship.get("timeline", []))
                 save(conv)
-                log(conv_id, "bot", reply)
+                log_bot(conv_id, reply, conv["data"]["names"])
                 return [reply]
             except (TMSError, TMSUnavailable):
                 pass                                            # fall back to what we booked
@@ -235,7 +245,7 @@ async def receive(conv_id, text):
             conv["last_bot_at"] = now()
         save(conv)
         for reply in replies:
-            log(conv_id, "bot", mask(reply, conv["data"]["names"]))
+            log_bot(conv_id, reply, conv["data"]["names"])
         work.set()
         return replies
 
@@ -250,7 +260,7 @@ async def tick():
         conv = load(w["conversation_id"])
         status = await write(conv, w["action"], w["payload"], write_id=w["id"])
         if status == "done" and w["action"] != "opt_out":
-            log(conv["id"], "bot", say(f"done_{w['action']}", conv["language"], **w["payload"]))
+            log_bot(conv["id"], say(f"done_{w['action']}", conv["language"], **w["payload"]), conv["data"]["names"])
         remaining |= status == "pending"
     for row in waiting:
         async with locks[row["id"]]:
@@ -270,7 +280,8 @@ async def tick():
                 conv["data"] = {**conv["data"], "reminded": True}
                 conv["last_bot_at"] = now()
                 stamp = datetime.now(IST)
-                log(conv["id"], "bot", agent.followup(conv, stamp.date(), stamp.hour)
-                    or say("nudge", conv["language"]) + say(f"open_{conv['reason']}", conv["language"], brand=conv["data"]["brand"]))
+                log_bot(conv["id"], agent.followup(conv, stamp.date(), stamp.hour)
+                        or say("nudge", conv["language"]) + say(f"open_{conv['reason']}", conv["language"], brand=conv["data"]["brand"]),
+                        conv["data"]["names"])
             save(conv)
     return remaining

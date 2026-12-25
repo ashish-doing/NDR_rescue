@@ -164,7 +164,7 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         conv["state"] = "open"
         return Turn([prompt_for(conv, today, hour)])
 
-    if day is None and not when and re.search(r"\b(address|pata(?!\s+n(?:ahi|hi|ahin))|pate)\b|पता|முகவரி", text, re.I):
+    if day is None and not when and re.search(r"\b(address|pata(?!\s+n(?:ahi|hi|ahin))|pate)\b|पता|முகவரி|చిరునామా", text, re.I):
         conv["state"] = "open"                  # "back to address", "address change karna hai"
         data.pop("pending", None)
         data["address"] = data.get("address") or {"line1": None}

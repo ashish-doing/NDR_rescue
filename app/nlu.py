@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 TAMIL = re.compile(r"[\u0B80-\u0BFF]")
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
+TELUGU = re.compile(r"[\u0C00-\u0C7F]")
 HINGLISH = re.compile(r"\b(hai|hain|nahi|nahin|haan|kal|parso|karo|kar|bhej\w*|mein|kya|tha|thi|chahiye|"
                       r"lunga|abhi|wapas|mat|band|shaam|subah|dopahar|aaj|ghar|bhaiya|accha|batao|ho|ke|ka|ki|ko|pe|ne|se|mujhe|meri|mera|mere|aap|aapka|yaar|bahan|bhai|paas|dena|dijiye|kijiye|kardo|karna|aana|jana|sunoo|toh|ravivar|nhi|nhin|ji|sham|kaal)\b", re.I)
 
@@ -12,6 +13,8 @@ HINGLISH = re.compile(r"\b(hai|hain|nahi|nahin|haan|kal|parso|karo|kar|bhej\w*|m
 def language(text: str, previous: str) -> str:
     if TAMIL.search(text):
         return "ta"
+    if TELUGU.search(text):
+        return "te"
     if DEVANAGARI.search(text):
         return "hi"
     if HINGLISH.search(text):
@@ -30,21 +33,21 @@ def is_stop(t):
         t, r"stop\s+(bhej|messag|sending|texting|contacting|calling)|unsubscribe|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
            r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|(do not|don'?t)\s+(message|text|contact|call)\s+me|"
            r"\bstop\s+kar|(msg|message|sms|call)\w*\s+(nahi|nahin)\s+(chahiye|chaiye)|(msg|message|sms|call)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|"
-           r"मैसेज मत|संदेश मत|मैसेज बंद|செய்தி அனுப்பாதீர்")
+           r"मैसेज मत|संदेश मत|मैसेज बंद|செய்தி அனுப்பாதீர்|పంపవద్దు|పంపకండి|ఆపండి")
 
 
 def is_abuse(t):
     return has(t, r"idiot|useless|stupid|go to hell|worst|nonsense|shut up|bakwas|bekaar|bekar|pagal|dimaag mat|"
-                  r"chutiy|harami|madarchod|behenchod|bhosd|gandu|kamin[ae]|fraud\s+(company|hai)|company\s+fraud|\bscam\b|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்")
+                  r"chutiy|harami|madarchod|behenchod|bhosd|gandu|kamin[ae]|fraud\s+(company|hai)|company\s+fraud|\bscam\b|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்|పనికిరాని|చెత్త|పిచ్చి")
 
 
 def wants_discount(t):
     return has(t, r"discount|refund|cashback|free delivery|\d\s*%|chhoot|\bsasta\b|(price|pais[ae]|amount)\s+kam|"
-                  r"छूट|रिफंड|पैसे कम|தள்ளுபடி|பணத்தைத் திரும்ப")
+                  r"छूट|रिफंड|पैसे कम|தள்ளுபடி|பணத்தைத் திரும்ப|డిస్కౌంట్|తగ్గింపు|రీఫండ్|డబ్బు తిరిగి")
 
 
 def is_off_topic(t):
-    return has(t, r"cricket|\bmatch\b|\bscore\b|weather|movie|phone batao|good phone|accha phone|मैच|फ़िल्म|மேட்ச்")
+    return has(t, r"cricket|\bmatch\b|\bscore\b|weather|movie|phone batao|good phone|accha phone|मैच|फ़िल्म|மேட்ச்|క్రికెట్|మ్యాచ్|సినిమా")
 
 
 def wants_rto(t):
@@ -54,7 +57,7 @@ def wants_rto(t):
                   r"(don'?t|do not) want|not interested|return (it|the order|kar)|send it back|"
                   r"(nahi|nhi) (chahiye|chaiye|chahie|lena)|lena( hi)? nahi|wapas (le|bhej|kar)|"
                   r"नहीं (चाहिए|लेना)|वापस (ले|भेज|कर)|ऑर्डर नहीं|रद्द|"
-                  r"வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி அனுப்ப")
+                  r"வேண்டாம்|ரத்து|ஆர்டர் செய்யவில்லை|திருப்பி அனுப்ப|ఆర్డర్ (వద్దు|రద్దు)|రద్దు చేయ|తిరిగి పంప|ఆర్డర్ చేయలేదు|నాకు వద్దు|అక్కర్లేదు")
 
 
 def asks_hours(t):
@@ -65,27 +68,27 @@ def wants_prepaid(t):
     if has(t, r"(online|upi|prepaid|card)\s+(nahi|nahin|mat|na)\b|\bnot\s+(pay\s+)?(online|upi)|(don'?t|won'?t|will not)\s+(want\s+to\s+)?pay\s+online"):
         return False
     return has(t, r"online|\bupi\b|prepaid|pay now|payment link|g\s?pay|google pay|phone\s?pe|paytm|"
-                  r"card se|by card|ऑनलाइन|ஆன்லைன")
+                  r"card se|by card|ऑनलाइन|ஆன்லைன்|ஆன்லைன|ఆన్\u200c?లైన్")
 
 
 NUMBERS = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "one": 1, "two": 2, "three": 3,
            "ek": 1, "do": 2, "teen": 3, "char": 4, "एक": 1, "दो": 2, "तीन": 3}
 
-WEEKDAYS = [r"monday|\bmon\b|somvar|सोमवार|திங்கள்", r"tuesday|\btue?s?\b|mangalvar|मंगलवार|செவ்வாய்",
-            r"wednesday|\bwed\b|budhvar|बुधवार|புதன்", r"thursday|\bthu(?:rs?)?\b|\bthr\b|guruvar|गुरुवार|வியாழன்",
-            r"friday|\bfri\b|shukravar|शुक्रवार|வெள்ளி", r"saturday|\bsat\b|shanivar|शनिवार|சனி",
-            r"\bsunday\b|\bsun\b|ravivar|रविवार|ஞாயிறு"]
+WEEKDAYS = [r"monday|\bmon\b|somvar|सोमवार|திங்கள்|సోమవారం", r"tuesday|\btue?s?\b|mangalvar|मंगलवार|செவ்வாய்|మంగళవారం",
+            r"wednesday|\bwed\b|budhvar|बुधवार|புதன்|బుధవారం", r"thursday|\bthu(?:rs?)?\b|\bthr\b|guruvar|गुरुवार|வியாழன்|గురువారం",
+            r"friday|\bfri\b|shukravar|शुक्रवार|வெள்ளி|శుక్రవారం", r"saturday|\bsat\b|shanivar|शनिवार|சனி|శనివారం",
+            r"\bsunday\b|\bsun\b|ravivar|रविवार|ஞாயிறு|ఆదివారం"]
 
 FULL_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 NEGATED = (r"\bnot\s+(today|tomorrow)\b|\b(aaj|kal|parso|today|tomorrow)\s+(nahi|nahin|nhi|nhin|mat)\b|"
-           r"(आज|कल|परसों)\s+नहीं")
+           r"(आज|कल|परसों)\s+नहीं|(ఈ ?రోజు|రేపు|ఎల్లుండి)\s+(వద్దు|కాదు|వీలుకాదు)")
 
 
 def day_offset(t, today):
     """Days from today (may be more than 3; the agent rejects those). None if no day."""
     t = re.sub(NEGATED, " ", t, flags=re.I)          # "kal nahi, parso" means parso
-    if has(t, r"next week|agle (hafte|week)|अगले हफ्ते|அடுத்த வாரம்"):
+    if has(t, r"next week|agle (hafte|week)|अगले हफ्ते|அடுத்த வாரம்|వచ్చే వారం"):
         return 7
     count = re.search(r"(?<!\w)(\d|one|two|three|ek|do|teen|char|एक|दो|तीन)\s*"
                       r"(din|days?|दिन)\s*(baad|bad|later|बाद)", t, re.I) or \
@@ -111,18 +114,18 @@ def day_offset(t, today):
                 if (today + timedelta(days=ahead)).day == wanted:
                     return ahead
     # A date of the month needs a clear marker, so "2nd Cross" in an address is not a date.
-    dated = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:tarikh|tareekh|तारीख|தேதி|dec\b|december|jan\b|january)", t, re.I) \
+    dated = re.search(r"(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:tarikh|tareekh|तारीख|தேதி|తేదీ|dec\b|december|jan\b|january)", t, re.I) \
         or re.search(r"\b(?:on the|dec|december|jan|january)\s+(\d{1,2})(?:st|nd|rd|th)?\b", t, re.I)
     if dated:
         wanted = int(dated.group(1))
         for ahead in range(0, 32):
             if (today + timedelta(days=ahead)).day == wanted:
                 return ahead
-    if has(t, r"day after tomorrow|\bparso|परसों|நாளை மறுநாள்"):
+    if has(t, r"day after tomorrow|\bparso|परसों|நாளை மறுநாள்|ఎల్లుండి"):
         return 2
-    if has(t, r"tomorrow|\btmrw\b|\bka+l\b|कल|நாளை"):
+    if has(t, r"tomorrow|\btmrw\b|\bka+l\b|कल|நாளை|రేపు"):
         return 1
-    if has(t, r"\btoday\b|\baaj\b|आज|இன்று"):
+    if has(t, r"\btoday\b|\baaj\b|आज|இன்று|ఈ ?రోజు|ఇవాళ"):
         return 0
     for number, pattern in enumerate(WEEKDAYS):
         if has(t, pattern):
@@ -139,9 +142,9 @@ SLOT_WORDS = {"morning": "morning", "afternoon": "afternoon", "evening": "evenin
 
 
 def slot(t):
-    for name, pattern in [("morning", r"morning|\bmorn\b|\bsubah|सुबह|காலை"),
-                          ("afternoon", r"afternoon|(after|ke baad)\s*lunch|lunch\s+ke\s+baad|\bnoon\b|\bd[ou]p[ae]har|दोपहर|மதியம்"),
-                          ("evening", r"evening|\beve\b|\bsh?aa?m\b|\braat\b|\bnight\b|शाम|மாலை")]:
+    for name, pattern in [("morning", r"morning|\bmorn\b|\bsubah|सुबह|காலை|ఉదయం"),
+                          ("afternoon", r"afternoon|(after|ke baad)\s*lunch|lunch\s+ke\s+baad|\bnoon\b|\bd[ou]p[ae]har|दोपहर|மதியம்|మధ్యాహ్నం"),
+                          ("evening", r"evening|\beve\b|\bsh?aa?m\b|\braat\b|\bnight\b|शाम|மாலை|సాయంత్రం|రాత్రి")]:
         if has(t, pattern):
             return name
     clock = re.search(r"\b(\d{1,2})\s*(am|pm|baje|बजे)", t, re.I)
@@ -158,14 +161,14 @@ def slot(t):
 
 
 def is_no(t):
-    return has(t, NEGATED) or has(t, r"^\W*(no|nope|nah+|n|nahi|nahin|nhi|nhin|na|galat|wrong|not)\b|^\W*(नहीं|गलत|இல்லை|வேண்டாம்)|"
-                  r"not (correct|right|ok)|that'?s wrong|(sahi|theek|thik) nahi|सही नहीं|ठीक नहीं|சரியில்லை")
+    return has(t, NEGATED) or has(t, r"^\W*(no|nope|nah+|n|nahi|nahin|nhi|nhin|na|galat|wrong|not)\b|^\W*(नहीं|गलत|இல்லை|வேண்டாம்|కాదు|వద్దు|లేదు)|"
+                  r"not (correct|right|ok)|that'?s wrong|(sahi|theek|thik) nahi|सही नहीं|ठीक नहीं|சரியில்லை|సరికాదు|సరిగా లేదు|తప్పు")
 
 
 def is_yes(t):
     return not is_no(t) and has(
         t, r"^\W*(yes|yeah|yep|yup|yea|ya|y|sure|you got it|got it|go ahead|do it|kar\s?do|kardo|chalega|chalo|done|correct|ok|okay|haan|han|ha|ji|sahi|theek|thik|bilkul|confirm)\b|"
-           r"^\s*👍|हाँ|हां|सही है|ठीक है|ஆம்|^\W*சரி")
+           r"^\s*👍|हाँ|हां|सही है|ठीक है|ஆம்|^\W*சரி|^\W*(అవును|ఔను|సరే|అలాగే|ఓకే)")
 
 
 def pincode(t):
@@ -186,10 +189,10 @@ def address(t):
     for part in t[start.start():].split(","):
         part = part.strip(" .।")
         found = (re.search(r"(?:\bnear\b|\blandmark\b|\bopposite\b)\s+(.+)", part, re.I)
-                 or re.search(r"(.+?)\s*(?:ke paas|के पास|அருகில்)", part, re.I))
+                 or re.search(r"(.+?)\s*(?:ke paas|के पास|அருகில்|దగ్గర|సమీపంలో|పక్కన)", part, re.I))
         if found:
             landmark = found.group(1).strip()
-        elif re.search(r"pin\s?code|\bpin\b|पिनकोड|பின்கோடு|^\d{5,7}\b", part, re.I):
+        elif re.search(r"pin\s?code|\bpin\b|पिनकोड|பின்கோடு|పిన్|^\d{5,7}\b", part, re.I):
             continue
         elif not landmark:
             line.append(part)
@@ -200,27 +203,27 @@ def address(t):
 
 
 def wants_repeat(t):
-    return len(t.split()) <= 5 and has(t, r"\brepeat\b|say (that |it )?again|once more|dobara|dubara|phir se (bolo|batao|bhejo)|fir se (bolo|batao)|दोबारा|दुबारा|फिर से (बोल|बता)|மீண்டும் (சொல்|கூறு)")
+    return len(t.split()) <= 5 and has(t, r"\brepeat\b|say (that |it )?again|once more|dobara|dubara|phir se (bolo|batao|bhejo)|fir se (bolo|batao)|दोबारा|दुबारा|फिर से (बोल|बता)|மீண்டும் (சொல்|கூறு)|మళ్ళీ చెప్పు|మళ్లీ చెప్పు|మరోసారి")
 
 
 def asks_status(t):
     return has(t, r"\bkab\b.*(aa|ayeg|aayeg|milega|tak|pahunch)|when (will|is|does|can)|\bstatus\b|where is my|\bkahan\b|\bkidhar\b|"
                   r"\b(order|delivery|parcel|saman)\b.*\b(picked|pickup|dispatch\w*|shipped|out for delivery|hua|hui|hogaya|ho gaya|aaya|pahuncha)\b|"
-                  r"कब (आ|तक|मिल|पहुँच)|ऑर्डर.*(हुआ|हुई|कहाँ|स्टेटस|पिक)|स्टेटस|कहाँ|எப்போது|நிலை|எங்கே")
+                  r"कब (आ|तक|मिल|पहुँच)|ऑर्डर.*(हुआ|हुई|कहाँ|स्टेटस|पिक)|स्टेटस|कहाँ|எப்போது|நிலை|எங்கே|ఎప్పుడు|స్థితి|స్టేటస్|ఎక్కడ")
 
 
 def is_thanks_bye(t):
     """"ok", "thanks", "bye", "got it": the customer is closing the chat, not asking for anything."""
     return (len(t.split()) <= 6 and "?" not in t and not re.search(r"\d", t) and has(
         t, r"\b(thanks|thank you|thank u|thx|ty|ok|okay|k|got it|noted|bye|goodbye|good night|take care|cool|great|nice|fine|alright|"
-           r"shukriya|dhanyavaad|dhanyawad|accha|acha|theek hai|thik hai|shukria)\b|धन्यवाद|शुक्रिया|ठीक है|अच्छा|நன்றி|சரி"))
+           r"shukriya|dhanyavaad|dhanyawad|accha|acha|theek hai|thik hai|shukria)\b|धन्यवाद|शुक्रिया|ठीक है|अच्छा|நன்றி|சரி|ధన్యవాదాలు|థాంక్స్|సరే|బై|ఓకే"))
 
 
 def is_greeting(t):
-    return len(t.split()) <= 3 and has(t, r"^\W*(hi+|hello+|hey+|hola|namaste|namaskar|vanakkam|good (morning|afternoon|evening))\b|^\W*(नमस्ते|नमस्कार|வணக்கம்)")
+    return len(t.split()) <= 3 and has(t, r"^\W*(hi+|hello+|hey+|hola|namaste|namaskar|vanakkam|good (morning|afternoon|evening))\b|^\W*(नमस्ते|नमस्कार|வணக்கம்|నమస్తే|హలో)")
 
 
 def wants_person(t):
     return has(t, r"\b(human|real person|live agent|an agent|executive|manager|customer care|customer support|support team|your team|the team)\b|"
                   r"insaan|kisi se baat|banda|team se baat|"
-                  r"इंसान|ह्यूमन|कस्टमर केयर|टीम से बात|மனிதர்")
+                  r"इंसान|ह्यूमन|कस्टमर केयर|टीम से बात|மனிதர்|మనిషి|మనుషులు|కస్టమర్ కేర్|మీ బృందం|ఏజెంట్")

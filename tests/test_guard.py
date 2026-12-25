@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 import httpx
+from dates import en_day
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
@@ -75,7 +76,7 @@ def test_voice_webhook_talks_to_the_agent_and_signature_is_checked(monkeypatch):
         cid = start(web, "g4")
         ring = web.post(f"/api/voice/{cid}", content="")
         assert "<Gather" in ring.text and "could not reach you" in ring.text
-        said = web.post(f"/api/voice/{cid}", content="SpeechResult=kal+shaam+ko+bhej+do")
+        said = web.post(f"/api/voice/{cid}", content=f"SpeechResult={en_day()}+shaam+ko+bhej+do")
         assert 'language="hi-IN"' in said.text and "<Gather" in said.text
         done = web.post(f"/api/voice/{cid}", content="SpeechResult=haan")
         assert "<Hangup/>" in done.text and "<Gather" not in done.text
@@ -98,7 +99,7 @@ def test_report_counts_rescues_by_reason_and_language():
     with TestClient(app) as web:
         cid = start(web, "g6")
         url = f"/api/eval/conversations/{cid}/messages"
-        web.post(url, json={"text": "kal shaam ko bhej do"})
+        web.post(url, json={"text": f"{en_day()} shaam ko bhej do"})
         web.post(url, json={"text": "haan"})
         r = web.get("/api/ops/report", auth=("ops", "test")).json()
         assert r["rescued"] >= 1 and r["by_reason"][0]["key"] == "CUSTOMER_NOT_REACHABLE"

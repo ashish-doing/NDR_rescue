@@ -63,27 +63,69 @@ T = {
  "not_booked": {"en": "Your delivery is not confirmed yet. ", "hinglish": "Abhi aapki delivery confirm nahi hui hai. ", "hi": "अभी आपकी डिलीवरी तय नहीं हुई है। ", "ta": "உங்கள் டெலிவரி இன்னும் உறுதியாகவில்லை. "},
  "status_now": {"en": "Current status: {event}. {booked}", "hinglish": "Abhi ka status: {event}. {booked}", "hi": "अभी की स्थिति: {event}। {booked}", "ta": "தற்போதைய நிலை: {event}. {booked}"},
 }
+# Telugu. Same keys, same meaning as the other languages.
+TE = {
+ "open_CUSTOMER_NOT_REACHABLE": "నమస్తే! మీ {brand} ఆర్డర్‌ను అందజేయడానికి మేము మిమ్మల్ని సంప్రదించలేకపోయాము. రాబోయే 3 రోజుల్లో ఏ రోజు (ఆదివారం కాకుండా), ఏ సమయం (ఉదయం, మధ్యాహ్నం లేదా సాయంత్రం) మీకు అనుకూలం? ఆపడానికి STOP అని పంపండి.",
+ "open_ADDRESS_ISSUE": "నమస్తే! చిరునామా సమస్య వల్ల మీ {brand} ఆర్డర్ అందలేదు. దయచేసి ఇంటి నంబర్, ల్యాండ్‌మార్క్, పిన్‌కోడ్ పంపండి. ఆపడానికి STOP అని పంపండి.",
+ "open_FUTURE_DELIVERY_REQUESTED": "నమస్తే! మీ {brand} ఆర్డర్‌ను తర్వాత అందజేయమని మీరు అడిగారు. ఏ రోజు, ఏ సమయం అనుకూలం? ఆపడానికి STOP అని పంపండి.",
+ "open_COD_NOT_READY": "నమస్తే! మీ {brand} ఆర్డర్‌కు నగదు సిద్ధంగా లేదు. ఆన్‌లైన్‌లో చెల్లించవచ్చు, లేదా కొత్త డెలివరీ రోజు, సమయం చెప్పండి. ఆపడానికి STOP అని పంపండి.",
+ "open_CUSTOMER_REFUSED": "నమస్తే! మీ {brand} ఆర్డర్ స్వీకరించబడలేదు. ఇంకా కావాలంటే రోజు, సమయం చెప్పండి, లేదా తిరిగి పంపమని చెప్పండి. ఆపడానికి STOP అని పంపండి.",
+ "ask_day": "ఏ రోజు అనుకూలం? {first} నుండి {last} మధ్య ఏ రోజైనా ఎంచుకోండి. ఆదివారం డెలివరీ ఉండదు.",
+ "ask_day_slot": "స్లాట్ నమోదు చేశాను: {slot}. ఏ రోజు? {first} నుండి {last} మధ్య ఎంచుకోండి, ఆదివారం కాదు.",
+ "day_out": "మేము {first} నుండి {last} మధ్య మాత్రమే బుక్ చేయగలము. ఈ పరిధిలో ఒక రోజు ఎంచుకోండి, ఆదివారం కాదు.",
+ "no_sunday": "ఆదివారం డెలివరీ ఉండదు. {first} నుండి {last} మధ్య మరో రోజు ఎంచుకోండి.",
+ "today_over": "ఈ రోజుకు స్లాట్లు ఏవీ మిగలలేదు. {first} నుండి {last} మధ్య ఒక రోజు ఎంచుకోండి, ఆదివారం కాదు.",
+ "slot_info": "మేము మూడు స్లాట్లలో డెలివరీ చేస్తాము: ఉదయం, మధ్యాహ్నం, సాయంత్రం. {first} నుండి {last} మధ్య ఒక రోజు (ఆదివారం కాదు), ఒక స్లాట్ ఎంచుకోండి.",
+ "ask_pincode": "ధన్యవాదాలు. ఇప్పుడు 6 అంకెల పిన్‌కోడ్ పంపండి.",
+ "nudge": "గుర్తు చేస్తున్నాము: ",
+ "ask_slot": "సరే, {date}. ఏ సమయం అనుకూలం: ఉదయం, మధ్యాహ్నం లేదా సాయంత్రం?",
+ "ask_address": "ఇంటి నంబర్, ల్యాండ్‌మార్క్, పిన్‌కోడ్ పంపండి.",
+ "bad_pincode": "పిన్‌కోడ్ {pincode} సరైనది కాదు. సరైన 6 అంకెల పిన్‌కోడ్ పంపండి.",
+ "confirm_reattempt": "దయచేసి నిర్ధారించండి: {date}, {slot} డెలివరీ. అవునా కాదా?",
+ "confirm_address": "చిరునామాను నిర్ధారించండి: {line1}, {landmark} దగ్గర, {pincode}. అవునా కాదా?",
+ "confirm_prepaid": "ఈ ఆర్డర్‌ను ఆన్‌లైన్ చెల్లింపునకు మార్చాలా? అవునా కాదా?",
+ "confirm_rto": "ఈ ఆర్డర్‌ను తిరిగి పంపాలా? అప్పుడు డెలివరీ ఉండదు. అవునా కాదా?",
+ "done_reattempt": "పూర్తయింది. డెలివరీ {date}, {slot} కి బుక్ అయింది.",
+ "done_address": "పూర్తయింది. మీ చిరునామా అప్‌డేట్ అయింది.",
+ "done_prepaid": "పూర్తయింది. మీకు చెల్లింపు లింక్ వస్తుంది.",
+ "done_rto": "సరే. ఆర్డర్ తిరిగి పంపబడుతుంది.",
+ "slot_passed": "ఈ రోజు ఆ సమయం ఇప్పటికే గడిచిపోయింది. తర్వాతి సమయం లేదా మరో రోజు ఎంచుకోండి.",
+ "pending": "నమోదు చేశాము. మా సిస్టమ్ ఇప్పుడు నెమ్మదిగా ఉంది; ఇంకా నిర్ధారణ కాలేదు. మేము మీకు సందేశం పంపుతాము.",
+ "no_offer": "క్షమించండి, మేము డిస్కౌంట్లు లేదా రీఫండ్లు ఇవ్వలేము. కొత్త డెలివరీ సమయం కావాలా, లేక ఆర్డర్‌ను తిరిగి పంపాలా?",
+ "redirect": "నేను మీ డెలివరీ విషయంలో మాత్రమే సహాయం చేయగలను. ",
+ "goodbye": "ఇబ్బందికి క్షమించండి. మేము ఇక్కడ ఆపుతాము. అవసరమైతే మా బృందం సహాయం చేస్తుంది.",
+ "stopped": "మీరు నిలిపివేశారు. ఇకపై సందేశాలు పంపము.",
+ "handoff": "మా బృందం దీన్ని చూసుకుని {eta} లోపు మిమ్మల్ని సంప్రదిస్తుంది.",
+ "hold": "మీ సందేశం మా బృందం వద్ద ఉంది. వారు {eta} లోపు సమాధానం ఇస్తారు. మళ్లీ పంపాల్సిన అవసరం లేదు.",
+ "thanks": "ధన్యవాదాలు! మీ రోజు శుభంగా ఉండాలి.",
+ "not_booked": "మీ డెలివరీ ఇంకా నిర్ధారణ కాలేదు. ",
+ "status_now": "ప్రస్తుత స్థితి: {event}. {booked}",
+}
+for _key, _text in TE.items():
+    T[_key]["te"] = _text
+assert set(TE) == set(T), set(T) ^ set(TE)
+
 
 # What the courier system last said, in plain words (keys are the TMS event names).
 EVENTS = {
  "DELIVERY_FAILED": {"en": "the delivery attempt failed and a new slot is needed", "hinglish": "delivery attempt fail hua tha, naye slot ka intezaar hai",
-                     "hi": "डिलीवरी की कोशिश असफल रही, नए स्लॉट का इंतज़ार है", "ta": "டெலிவரி முயற்சி தோல்வி, புதிய நேரம் தேவை"},
+                     "hi": "डिलीवरी की कोशिश असफल रही, नए स्लॉट का इंतज़ार है", "ta": "டெலிவரி முயற்சி தோல்வி, புதிய நேரம் தேவை", "te": "డెలివరీ ప్రయత్నం విఫలమైంది, కొత్త స్లాట్ అవసరం"},
  "REATTEMPT_SCHEDULED": {"en": "a new delivery is booked, not out for delivery yet", "hinglish": "nayi delivery book hai, abhi out for delivery nahi hui",
-                         "hi": "नई डिलीवरी तय है, अभी डिलीवरी के लिए निकली नहीं है", "ta": "புதிய டெலிவரி உறுதியானது, இன்னும் டெலிவரிக்குப் புறப்படவில்லை"},
- "ADDRESS_UPDATED": {"en": "your address is updated", "hinglish": "address update ho gaya hai", "hi": "पता अपडेट हो गया है", "ta": "முகவரி புதுப்பிக்கப்பட்டது"},
- "RTO_INITIATED": {"en": "the return has started", "hinglish": "return shuru ho gaya hai", "hi": "वापसी शुरू हो गई है", "ta": "திரும்பப் பெறுதல் தொடங்கியது"},
- "PAYMENT_MODE_CHANGED": {"en": "switched to online payment", "hinglish": "online payment pe switch ho gaya hai", "hi": "ऑनलाइन भुगतान पर बदल दिया गया है", "ta": "ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது"},
+                         "hi": "नई डिलीवरी तय है, अभी डिलीवरी के लिए निकली नहीं है", "ta": "புதிய டெலிவரி உறுதியானது, இன்னும் டெலிவரிக்குப் புறப்படவில்லை", "te": "కొత్త డెలివరీ బుక్ అయింది, ఇంకా డెలివరీకి బయలుదేరలేదు"},
+ "ADDRESS_UPDATED": {"en": "your address is updated", "hinglish": "address update ho gaya hai", "hi": "पता अपडेट हो गया है", "ta": "முகவரி புதுப்பிக்கப்பட்டது", "te": "చిరునామా అప్‌డేట్ అయింది"},
+ "RTO_INITIATED": {"en": "the return has started", "hinglish": "return shuru ho gaya hai", "hi": "वापसी शुरू हो गई है", "ta": "திரும்பப் பெறுதல் தொடங்கியது", "te": "తిరిగి పంపడం మొదలైంది"},
+ "PAYMENT_MODE_CHANGED": {"en": "switched to online payment", "hinglish": "online payment pe switch ho gaya hai", "hi": "ऑनलाइन भुगतान पर बदल दिया गया है", "ta": "ஆன்லைன் கட்டணத்திற்கு மாற்றப்பட்டது", "te": "ఆన్‌లైన్ చెల్లింపునకు మార్చబడింది"},
 }
-BOOKED = {"en": "Delivery: {date}, {slot}.", "hinglish": "Delivery: {date}, {slot}.", "hi": "डिलीवरी: {date}, {slot}।", "ta": "டெலிவரி: {date}, {slot}."}
+BOOKED = {"en": "Delivery: {date}, {slot}.", "hinglish": "Delivery: {date}, {slot}.", "hi": "डिलीवरी: {date}, {slot}।", "ta": "டெலிவரி: {date}, {slot}.", "te": "డెలివరీ: {date}, {slot}."}
 
 # The thin bar under the chat header, so the customer always sees where their order stands.
 STRIP = {
- "open": {"en": "Pick a new delivery day and time", "hinglish": "Naya din aur time chunein", "hi": "नया दिन और समय चुनें", "ta": "புதிய நாள், நேரத்தைத் தேர்ந்தெடுக்கவும்"},
- "confirming": {"en": "Waiting for your yes or no", "hinglish": "Aapki haan ya nahi ka intezaar", "hi": "आपकी हाँ या ना का इंतज़ार", "ta": "உங்கள் ஆம் அல்லது இல்லைக்காகக் காத்திருக்கிறோம்"},
- "human": {"en": "With our team, reply within {eta}", "hinglish": "Hamari team ke paas, {eta} mein jawab", "hi": "हमारी टीम के पास, {eta} में जवाब", "ta": "எங்கள் குழுவிடம் உள்ளது, {eta} பதில்"},
- "opted_out": {"en": "Messages stopped", "hinglish": "Messages band hain", "hi": "संदेश बंद हैं", "ta": "செய்திகள் நிறுத்தப்பட்டன"},
- "closed": {"en": "Chat closed", "hinglish": "Chat band hai", "hi": "चैट बंद है", "ta": "அரட்டை முடிந்தது"},
- "done": {"en": "Done: {what}", "hinglish": "Ho gaya: {what}", "hi": "हो गया: {what}", "ta": "முடிந்தது: {what}"},
+ "open": {"en": "Pick a new delivery day and time", "hinglish": "Naya din aur time chunein", "hi": "नया दिन और समय चुनें", "ta": "புதிய நாள், நேரத்தைத் தேர்ந்தெடுக்கவும்", "te": "కొత్త డెలివరీ రోజు, సమయం ఎంచుకోండి"},
+ "confirming": {"en": "Waiting for your yes or no", "hinglish": "Aapki haan ya nahi ka intezaar", "hi": "आपकी हाँ या ना का इंतज़ार", "ta": "உங்கள் ஆம் அல்லது இல்லைக்காகக் காத்திருக்கிறோம்", "te": "మీ అవును లేదా కాదు కోసం వేచి ఉన్నాము"},
+ "human": {"en": "With our team, reply within {eta}", "hinglish": "Hamari team ke paas, {eta} mein jawab", "hi": "हमारी टीम के पास, {eta} में जवाब", "ta": "எங்கள் குழுவிடம் உள்ளது, {eta} பதில்", "te": "మా బృందం వద్ద ఉంది, {eta} లోపు సమాధానం"},
+ "opted_out": {"en": "Messages stopped", "hinglish": "Messages band hain", "hi": "संदेश बंद हैं", "ta": "செய்திகள் நிறுத்தப்பட்டன", "te": "సందేశాలు నిలిపివేయబడ్డాయి"},
+ "closed": {"en": "Chat closed", "hinglish": "Chat band hai", "hi": "चैट बंद है", "ta": "அரட்டை முடிந்தது", "te": "చాట్ ముగిసింది"},
+ "done": {"en": "Done: {what}", "hinglish": "Ho gaya: {what}", "hi": "हो गया: {what}", "ta": "முடிந்தது: {what}", "te": "పూర్తయింది: {what}"},
 }
 DONE_WHAT = {
  "address": EVENTS["ADDRESS_UPDATED"], "prepaid": EVENTS["PAYMENT_MODE_CHANGED"], "rto": EVENTS["RTO_INITIATED"],
@@ -92,12 +134,13 @@ DONE_WHAT = {
 
 ETA = {"en": "{h} working hours (9 am to 8 pm, Monday to Saturday)",
        "hinglish": "{h} working ghante (subah 9 se raat 8 baje, Monday se Saturday)",
-       "hi": "{h} कार्य घंटे (सुबह 9 से रात 8 बजे, सोम से शनि)",
-       "ta": "{h} வேலை நேரம் (காலை 9 முதல் இரவு 8 வரை, திங்கள் முதல் சனி)"}
+       "hi": "{h} कार्य घंटे (सुबह 9 से रात 8 बजे, सोमवार से शनिवार)",
+       "ta": "{h} வேலை நேரம் (காலை 9 முதல் இரவு 8 வரை, திங்கள் முதல் சனி வரை)",
+       "te": "{h} పని గంటలు (ఉదయం 9 నుండి రాత్రి 8 వరకు, సోమవారం నుండి శనివారం వరకు)"}
 
-SLOT_NAMES = {"morning": {"en": "morning", "hinglish": "subah", "hi": "सुबह", "ta": "காலை"},
-              "afternoon": {"en": "afternoon", "hinglish": "dopahar", "hi": "दोपहर", "ta": "மதியம்"},
-              "evening": {"en": "evening", "hinglish": "shaam", "hi": "शाम", "ta": "மாலை"}}
+SLOT_NAMES = {"morning": {"en": "morning", "hinglish": "subah", "hi": "सुबह", "ta": "காலை", "te": "ఉదయం"},
+              "afternoon": {"en": "afternoon", "hinglish": "dopahar", "hi": "दोपहर", "ta": "மதியம்", "te": "మధ్యాహ్నం"},
+              "evening": {"en": "evening", "hinglish": "shaam", "hi": "शाम", "ta": "மாலை", "te": "సాయంత్రం"}}
 
 
 def pretty_date(iso):
@@ -105,30 +148,92 @@ def pretty_date(iso):
     return f"{d:%a} {d.day} {d:%b}"
 
 
+# What a voice should read: full weekday and month names in the language being spoken.
+DAYS = {"en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "hi": ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+        "ta": ["திங்கட்கிழமை", "செவ்வாய்க்கிழமை", "புதன்கிழமை", "வியாழக்கிழமை", "வெள்ளிக்கிழமை", "சனிக்கிழமை", "ஞாயிற்றுக்கிழமை"],
+        "te": ["సోమవారం", "మంగళవారం", "బుధవారం", "గురువారం", "శుక్రవారం", "శనివారం", "ఆదివారం"]}
+MONTHS = {"en": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+          "hi": ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"],
+          "ta": ["ஜனவரி", "பிப்ரவரி", "மார்ச்", "ஏப்ரல்", "மே", "ஜூன்", "ஜூலை", "ஆகஸ்ட்", "செப்டம்பர்", "அக்டோபர்", "நவம்பர்", "டிசம்பர்"],
+          "te": ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్", "నవంబర్", "డిసెంబర్"]}
+STOP_WORD = {"en": "stop", "hi": "स्टॉप", "ta": "ஸ்டாப்", "te": "స్టాప్"}
+VOICE_LANG = {"en": "en-IN", "hi": "hi-IN", "ta": "ta-IN", "te": "te-IN"}
+
+
+def spoken_date(iso, lang):
+    d = date.fromisoformat(iso)
+    return f"{DAYS[lang][d.weekday()]} {d.day} {MONTHS[lang][d.month - 1]}"
+
+
+class Said(str):
+    """A customer sentence plus how to say it aloud. Shown text and spoken text can differ:
+    Hinglish is spoken with the Hindi wording so a Hindi voice reads it naturally."""
+    def __new__(cls, text, speech=None, vlang=None):
+        obj = super().__new__(cls, text)
+        obj.speech = text if speech is None else speech
+        obj.vlang = vlang
+        return obj
+
+    def __add__(self, other):
+        return Said(str(self) + str(other), self.speech + getattr(other, "speech", str(other)), self.vlang or getattr(other, "vlang", None))
+
+    def __radd__(self, other):
+        return Said(str(other) + str(self), getattr(other, "speech", str(other)) + self.speech, self.vlang)
+
+
+def spoken_lang(lang):
+    return "hi" if lang == "hinglish" else (lang if lang in VOICE_LANG else "en")
+
+
+def tidy_speech(text, sl):
+    """Pincodes digit by digit, STOP as a word, so nothing is read out as a big number or spelled out."""
+    text = re.sub(r"(?<!\d)\d{6}(?!\d)", lambda m: " ".join(m.group()), text)
+    if sl == "en":
+        text = re.sub(r"\b(\d{1,2})\s?am\b", r"\1 in the morning", text)
+        text = re.sub(r"\b(\d{1,2})\s?pm\b", lambda m: m.group(1) + (" in the afternoon" if int(m.group(1)) < 6 or m.group(1) == "12" else " in the evening"), text)
+    return text.replace("STOP", STOP_WORD[sl])
+
+
+def render(template_for, lang, values):
+    """Fill a template for display (lang) and for speaking. Returns Said."""
+    lang = lang if lang in ETA else "en"
+    sl = spoken_lang(lang)
+    shown, said = dict(values), dict(values)
+    shown["eta"] = ETA[lang].format(h=config.REPLY_ETA_HOURS)
+    said["eta"] = ETA[sl].format(h=config.REPLY_ETA_HOURS)
+    for k, v in values.items():
+        if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            shown[k], said[k] = pretty_date(v), spoken_date(v, sl)
+        elif k == "slot" and v in SLOT_NAMES:
+            shown[k], said[k] = SLOT_NAMES[v][lang], SLOT_NAMES[v][sl]
+    return Said(template_for(lang).format(**shown), tidy_speech(template_for(sl).format(**said), sl), VOICE_LANG[sl])
+
+
 def say(key, lang, **values):
     """Dates arrive as 2026-12-23 and slots as 'evening'; customers see 'Wed 23 Dec' and 'shaam'."""
-    values.setdefault("eta", ETA[lang if lang in ETA else "en"].format(h=config.REPLY_ETA_HOURS))
-    for k, v in list(values.items()):
-        if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
-            values[k] = pretty_date(v)
-        elif k == "slot" and v in SLOT_NAMES:
-            values[k] = SLOT_NAMES[v].get(lang, v)
-    return T[key].get(lang, T[key]["en"]).format(**values)
+    row = T[key]
+    return render(lambda l: row.get(l, row["en"]), lang, values)
 
 
 def status_now(lang, timeline, booked):
     """Plain-words status from the courier system's own timeline. Nothing here is guessed."""
     lang = lang if lang in ETA else "en"
+    sl = spoken_lang(lang)
     latest = max(timeline, key=lambda e: str(e.get("at", ""))) if timeline else None
     code = latest.get("event") if latest else None
     if booked and code in (None, "DELIVERY_FAILED"):        # our own booking is newer than the failed attempt
         code = {"reattempt": "REATTEMPT_SCHEDULED", "address": "ADDRESS_UPDATED", "prepaid": "PAYMENT_MODE_CHANGED", "rto": "RTO_INITIATED"}.get(booked[0], code)
-    event = EVENTS.get(code, {}).get(lang) or EVENTS["DELIVERY_FAILED"][lang]
-    line = ""
-    if booked and booked[0] == "reattempt":
-        line = BOOKED[lang].format(**{k: (SLOT_NAMES[v][lang] if k == "slot" and v in SLOT_NAMES else
-                                         pretty_date(v) if k == "date" else v) for k, v in booked[1].items()})
-    return T["status_now"][lang].format(event=event, booked=line).strip()
+
+    def build(l, spoken):
+        event = EVENTS.get(code, {}).get(l) or EVENTS["DELIVERY_FAILED"][l]
+        line = ""
+        if booked and booked[0] == "reattempt":
+            when = spoken_date(booked[1]["date"], l) if spoken else pretty_date(booked[1]["date"])
+            line = BOOKED[l].format(date=when, slot=SLOT_NAMES[booked[1]["slot"]][l])
+        return T["status_now"][l].format(event=event, booked=line).strip()
+
+    return Said(build(lang, False), tidy_speech(build(sl, True), sl), VOICE_LANG[sl])
 
 
 def strip(state, lang, booked=None):

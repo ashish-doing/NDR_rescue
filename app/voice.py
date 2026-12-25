@@ -15,7 +15,7 @@ from fastapi.responses import Response
 from app import config, service
 
 router = APIRouter()
-VOICE_LANG = {"en": "en-IN", "hinglish": "hi-IN", "hi": "hi-IN", "ta": "ta-IN"}
+VOICE_LANG = {"en": "en-IN", "hinglish": "hi-IN", "hi": "hi-IN", "ta": "ta-IN", "te": "te-IN"}
 
 
 def signature(url: str, params: dict) -> str:
@@ -49,7 +49,7 @@ async def voice(conv_id: str, request: Request):
         conv = service.load(conv_id)
         lang = VOICE_LANG.get(conv["language"], lang)
     else:                                           # first ring: read the opening message
-        replies = [service.last_bot_text(conv_id)]
+        replies = [str(service.last_bot(conv_id) or "")]
     parts = [say(r, lang) for r in replies if r]
     if conv["state"] in ("open", "confirming"):
         parts.append(f'<Gather input="speech" language="{lang}" speechTimeout="auto" '

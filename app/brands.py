@@ -3,13 +3,13 @@ import json
 import re
 from pathlib import Path
 
-DEFAULT = {"actions": ["reattempt", "address", "prepaid", "rto"], "languages": ["en", "hinglish", "hi", "ta"]}
+DEFAULT = {"actions": ["reattempt", "address", "prepaid", "rto"], "languages": ["en", "hinglish", "hi", "ta", "te"]}
 _file = Path(__file__).with_name("brands.json")
 BRANDS = json.loads(_file.read_text(encoding="utf-8")) if _file.exists() else {}
 
 
-FORMAL = {"en": "Dear customer, ", "hinglish": "Priya grahak, ", "hi": "प्रिय ग्राहक, ", "ta": "அன்புள்ள வாடிக்கையாளரே, "}
-GREETINGS = ("Hi! ", "Namaste! ", "नमस्ते! ", "வணக்கம்! ")
+FORMAL = {"en": "Dear customer, ", "hinglish": "Priya grahak, ", "hi": "प्रिय ग्राहक, ", "ta": "அன்புள்ள வாடிக்கையாளரே, ", "te": "గౌరవనీయ కస్టమర్, "}
+GREETINGS = ("Hi! ", "Namaste! ", "नमस्ते! ", "வணக்கம்! ", "నమస్తే! ")
 
 
 def opening(brand: str, language: str, text: str) -> str:

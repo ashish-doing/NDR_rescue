@@ -42,6 +42,8 @@ events = Table(                               # the timeline
     Column("at", DateTime(timezone=True)),
     Column("kind", String),                   # bot, customer, ops, write, system
     Column("text", Text),
+    Column("speech", Text),                   # how to say it aloud (bot messages only)
+    Column("vlang", String),                  # voice language for it, e.g. hi-IN
 )
 
 writes = Table(                               # the write ledger
@@ -63,3 +65,16 @@ opt_outs = Table(
 )
 
 meta.create_all(engine)
+
+
+def _add_missing_columns():
+    """create_all never alters an existing table, so add the two newer event columns on databases made earlier."""
+    from sqlalchemy import inspect, text as sql
+    have = {c["name"] for c in inspect(engine).get_columns("events")}
+    for name, kind in (("speech", "TEXT"), ("vlang", "VARCHAR")):
+        if name not in have:
+            with engine.begin() as db:
+                db.execute(sql(f"ALTER TABLE events ADD COLUMN {name} {kind}"))
+
+
+_add_missing_columns()
