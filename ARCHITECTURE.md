@@ -8,7 +8,7 @@
 ## 1. Design principles
 
 1. **The model reads, the code decides.** Rules read the customer's message. A state machine decides what to say and what to write. The optional LLM can only rewrite a confusing message into simple English for the same rules. It never talks to a customer and never triggers a write.
-2. **Every customer-facing word is a template.** `app/replies.py` holds all of it, in four language styles. Nothing the model produces reaches a customer, so it cannot promise a refund or a discount.
+2. **Every customer-facing word is a template.** `app/replies.py` holds all of it, in five language styles (English, Hinglish, Hindi, Tamil, Telugu). Nothing the model produces reaches a customer, so it cannot promise a refund or a discount.
 3. **Nothing is written without a yes.** The agent repeats the decision back and waits. STOP is the only action that does not wait.
 4. **A write happens once.** Each write is recorded first (unique per tenant, NDR and action), then sent with an Idempotency-Key, and retried with the same key.
 5. **The agent has no I/O.** `agent.py` takes a conversation and a message and returns replies and an action. That makes it testable without a database or a network.
@@ -113,12 +113,13 @@ stateDiagram-v2
 
 ## 4. Decision logic
 
-- **Language.** Tamil and Devanagari are detected by script. Roman text is Hinglish when it contains common Hindi words, otherwise English. Very short messages ("ok", "411021") keep the earlier language. A brand can restrict languages, and the reply falls back to English.
-- **Day.** "kal", "parso", "3 din baad", "23 tarikh", weekday names in English, Hindi and Tamil. "kal nahi, parso" means parso. A date of the month needs a marker such as "tarikh", so "2nd Cross" in an address is not a date.
+- **Language.** Tamil, Telugu and Devanagari are detected by script. Roman text is Hinglish when it contains common Hindi words, otherwise English. Very short messages ("ok", "411021") keep the earlier language. A brand can restrict languages, and the reply falls back to English.
+- **Day.** "kal", "parso", "3 din baad", "23 tarikh", weekday names in English, Hindi, Tamil and Telugu. "kal nahi, parso" means parso. A date of the month needs a marker such as "tarikh", so "2nd Cross" in an address is not a date.
 - **Slot.** Words (subah, dopahar, shaam, raat, morning, afternoon, evening) or a clock time ("5 baje").
 - **Limits.** Today to 3 days ahead, no Sunday. A slot that is already over today is refused (morning ends 12:00, afternoon 16:00, evening 20:00 IST).
 - **Address.** Collected over several messages: line 1, landmark, pincode. The pincode must be 6 digits and serviceable according to `GET /v1/pincodes/{pin}`.
 - **Yes and no.** The "no" check runs first, so "sahi nahi hai" is not read as "sahi".
+- **Speaking.** Every bot message is stored with two extra fields: `speech` (how to say it) and `vlang` (the voice language). Hinglish is shown in Roman letters but spoken with the Hindi wording by a Hindi voice, because a Hindi voice reading English letters sounds forced. Spoken text uses full weekday and month names ("Saturday 26 December"), pincodes digit by digit and no abbreviations. The browser picks the best installed voice for `vlang`; if the device has none (for example Telugu on a plain Windows install) the page says so instead of letting an English voice read out only the numbers. Tapping an old message uses that message's own voice language, not the current dropdown.
 - **Misses.** After 3 messages that are not understood, the chat goes to the desk. While a question is pending, the agent repeats it.
 - **Brands.** `app/brands.json` sets allowed actions, languages, tone, display name and colour per brand.
 
@@ -206,7 +207,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 
 ## 8. Testing
 
-102 tests, all offline (`python -m pytest`, run in CI on every push).
+105 tests, all offline (`python -m pytest`, run in CI on every push).
 
 | File | Focus |
 | --- | --- |

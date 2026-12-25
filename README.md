@@ -1,12 +1,68 @@
-# NDR Rescue
+<div align="center">
 
-Chats with customers whose cash-on-delivery order failed, finds out what they want, and writes it back to the transport system (TMS). Built for the India AI Open Round 2 brief, "Dellivery NDR Rescue".
+<img src="docs/branding/redeliver-banner.png" alt="Redeliver: save the delivery before it turns into a return" width="100%">
 
-**Live:** https://ndr-rescue.onrender.com · [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md) · [Explainer site](https://ashish-doing.github.io/NDR_rescue/)
+<a href="https://ndr-rescue.onrender.com"><img src="https://readme-typing-svg.demolab.com?font=Source+Serif+Pro&weight=600&size=22&duration=3200&pause=900&color=0F766E&center=true&vCenter=true&width=700&lines=Failed+COD+delivery%3F+Fix+it+on+chat.;English+%C2%B7+Hinglish+%C2%B7+Hindi+%C2%B7+Tamil+%C2%B7+Telugu;The+LLM+reads.+The+code+decides.;One+confirmed+write+to+the+TMS" alt="Typing SVG"></a>
 
-**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. The live app only holds TMS sandbox data. Sign in at `/login` (the form sends you on to `/console`). `/` is a public landing page and the story behind the design is at the explainer site below.
+<br>
+
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Postgres](https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=white)
+![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
+![Tests](https://img.shields.io/badge/tests-105_passing-0f766e?style=for-the-badge)
+![CI](https://img.shields.io/github/actions/workflow/status/ashish-doing/NDR_rescue/ci.yml?style=for-the-badge&label=CI)
+
+<br>
+
+[![Live demo](https://img.shields.io/badge/Live_demo-ndr--rescue.onrender.com-0f766e?style=for-the-badge)](https://ndr-rescue.onrender.com)
+[![Demo video](https://img.shields.io/badge/Demo_video-watch-b91c1c?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/REPLACE_VIDEO_ID)
+[![Explainer](https://img.shields.io/badge/Explainer_site-read-1c1917?style=for-the-badge)](https://ashish-doing.github.io/NDR_rescue/)
+
+[Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md) · [Evaluation map](#evaluation-map) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Known limits](#known-limits)
+
+</div>
+
+---
+
+**Built for:** India AI Open Round 2 · AccioJob · Forward Deployed Engineer (Build) · problem "Dellivery NDR Rescue: save failed deliveries on WhatsApp".
+
+> Redeliver talks to customers whose cash-on-delivery order failed, finds out what they want in their own language, and writes the answer back to the transport system (TMS) once. The model only reads the message. Every sentence the customer sees is a fixed template, and nothing is written until they say yes.
+
+**Console test login:** user `ops`, password `ca02b05bcf2a1fcb068a0ba0c7db5953`. Sign in at `/login` (it sends you on to `/console`). The live app only holds TMS sandbox data. `/` is a public landing page.
 
 > The free Render service sleeps when idle, so the first request after a quiet spell can take up to a minute.
+
+## Demo video
+
+<div align="center">
+
+[![Redeliver demo video](docs/branding/demo-thumbnail.png)](https://youtu.be/REPLACE_VIDEO_ID)
+
+*About 3 to 4 minutes: a rescue in Hinglish, safety, the console, and the write-back.*
+
+</div>
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/01-chat-booking.png" alt="Booking a new slot"><br><sub><b>1.</b> Rescuing a failed delivery in Hinglish: slot, read-back, one confirmed write</sub></td>
+    <td width="50%"><img src="docs/img/02-chat-hindi-status.png" alt="Hindi script with live status"><br><sub><b>2.</b> Replies in the customer's own script, with live order status</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/03-chat-safety.png" alt="Safety"><br><sub><b>3.</b> No refund or discount promises: the agent only uses approved templates</sub></td>
+    <td><img src="docs/img/04-chat-address.png" alt="Address fix"><br><sub><b>4.</b> Address fix with a pincode check before anything is written</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/05-console.png" alt="Ops console"><br><sub><b>5.</b> Ops console: every chat, filters, and a one-click takeover</sub></td>
+    <td><img src="docs/img/06-report.png" alt="Report"><br><sub><b>6.</b> Report: rescue rate by reason, language and brand, with cost per rescue</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/07-call-mode.png" alt="Call mode"><br><sub><b>7.</b> Hands-free call mode for customers who find typing hard</sub></td>
+    <td><img src="docs/img/08-landing.png" alt="Landing page"><br><sub><b>8.</b> Landing page</sub></td>
+  </tr>
+</table>
 
 ## What it does
 
@@ -14,17 +70,35 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | --- | --- |
 | 1 | An NDR (non-delivery report) arrives from the TMS: the courier could not deliver, with a reason |
 | 2 | The agent sends a message that fits the reason, in the customer's language |
-| 3 | The customer replies in English, Hinglish, Hindi or Tamil |
+| 3 | The customer replies in English, Hinglish, Hindi, Tamil or Telugu |
 | 4 | The agent works out what they want, repeats it back, and waits for a yes |
 | 5 | One write goes to the TMS: new slot, corrected address, prepaid, or return |
 | 6 | No reply: one reminder, then the desk. Abuse: polite close. STOP: never messaged again |
 | 7 | The ops console shows every chat and timeline, lets staff take over, and shows metrics |
 
+## How it fits together
+
+```mermaid
+flowchart LR
+    C([Customer chat]) --> API[FastAPI]
+    API --> NLU[Rules read the message<br/>optional LLM fallback]
+    NLU --> SM{State machine<br/>no I/O}
+    SM -->|template id| R[Replies in 5 languages]
+    R --> C
+    SM -->|clear yes| L[(Write ledger<br/>one write per NDR + action)]
+    L --> TMS[TMS client<br/>retries, limiter, idempotency key]
+    TMS --> T[(Dellivery TMS)]
+    API --> DB[(Postgres<br/>chats, timeline)]
+    O([Ops console]) --> API
+```
+
+Full diagram, data model and trade-offs: [ARCHITECTURE.md](./ARCHITECTURE.md).
+
 ## Features
 
 | Feature | Detail | Where |
 | --- | --- | --- |
-| Reason-specific opening | 5 failure reasons x 4 language styles | `app/replies.py` |
+| Reason-specific opening | 5 failure reasons x 5 language styles | `app/replies.py` |
 | Slot, address, prepaid, return | Day and time in many wordings, pincode check, landmark | `app/agent.py`, `app/nlu.py` |
 | TMS client | Retries with backoff, 30/min limiter, pagination, Idempotency-Key | `app/tms.py` |
 | Write ledger | One write per NDR and action, even after crashes or lost replies | `app/service.py`, `app/db.py` |
@@ -34,7 +108,7 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | Per-brand settings | Allowed actions, languages, tone, name, colour | `app/brands.json` |
 | Cost per rescue | Estimate from message and model-call counts | `/api/ops/metrics` |
 | LLM fallback (Groq) | Only for short messages without digits, never in address chats | `app/llm.py` |
-| Pincode check, Hindi and Tamil script replies | Bonus items | `app/service.py`, `app/replies.py` |
+| Pincode check, Hindi, Tamil and Telugu script replies | Bonus items | `app/service.py`, `app/replies.py` |
 
 ## Evaluation map
 
@@ -48,8 +122,8 @@ Chats with customers whose cash-on-delivery order failed, finds out what they wa
 | M6 Safety | Done, with known gaps listed | [Architecture, section 7](./ARCHITECTURE.md#7-safety-and-privacy) |
 | G1 Eval harness and cost | Done. Cost uses placeholder rates | `scripts/eval.py`, `/api/ops/metrics` |
 | G2 Config per brand | Done | `app/brands.json` |
-| Bonus: pincode check, Hindi and Tamil script | Done | |
-| Bonus: voice | Browser voice on the chat page (Chrome/Edge): Speak (dictate), Call (hands-free call screen: it listens, speaks each reply, listens again), a listen button on every reply and a Repeat chip. Tested with a faked microphone and speaker only, not with real hardware. Phone call webhook for Twilio, tested with simulated webhooks only | `app/static/chat.html`, `app/voice.py` |
+| Bonus: pincode check, Hindi, Tamil and Telugu script | Done | |
+| Bonus: voice | Browser voice on the chat page (Chrome/Edge): Speak (dictate), Call (hands-free call screen: it listens, speaks each reply, listens again), a listen button on every reply (each message is read in its own language, even after you change the dropdown) and a Repeat chip. Tested with a faked microphone and speaker only, not with real hardware. Phone call webhook for Twilio, tested with simulated webhooks only | `app/static/chat.html`, `app/voice.py` |
 | Customer extras | Track button (the TMS timeline for the order), "repeat" says the last message again, "where is my order" after booking answers from the delivery system's live timeline, "ok / thanks / bye" gets a polite close and no ticket for the team, asking for status before anything is booked says "not confirmed yet" and asks for the day again, a status bar under the chat header shows where the order stands, spoken replies read full day and month names, "talk to a human" hands off, and a customer waiting for a person is told when to expect a reply (`REPLY_ETA_HOURS`, an assumption) | `app/service.py`, `app/agent.py` |
 | Console login | A sign-in form with a signed cookie session (12 hours). Sign out cancels it on the server. Pages open only with the cookie; scripts can still use Basic auth on the API | `app/main.py`, `app/static/login.html` |
 
@@ -117,7 +191,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 | `POST` | `/api/eval/conversations/{id}/messages` | Send one customer message, get the replies (test hook) |
 | `GET` | `/chat/{id}` | Customer chat page |
 | `GET`, `POST` | `/api/chat/{id}` | Chat history, send a message |
-| `GET` | `/api/chat/{id}/info` | Brand name and colour |
+| `GET` | `/api/chat/{id}/info` | Brand name, colour and the status strip |
 | `GET` | `/` | Public landing page |
 | `GET` | `/login` | Sign-in form |
 | `POST` | `/api/login`, `/api/logout` | Start or end a console session |
@@ -135,34 +209,45 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ## Tests
 
 ```bash
-python -m pytest                                   # 102 tests, offline
+python -m pytest                                   # 105 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
-python scripts/phrase_report.py                    # rewrites docs/phrases.md
-python scripts/try.py                               # type your own sentences, no network needed
+python scripts/phrase_report.py                    # rewrites docs/phrases.md (131 sentences)
+python scripts/try.py                              # type your own sentences, no network needed
 python scripts/live_check.py                       # 11 scenarios against the deployed app + sandbox
 ```
 
 ## Deploy
 
-Render: New Web Service, connect the repo, runtime Docker, add the variables above. Use a Neon connection string for `DATABASE_URL`. Point an uptime monitor at `/health`.
+Render: New Web Service, connect the repo, runtime Docker, add the variables above. Use a Neon connection string for `DATABASE_URL`. Point an uptime monitor at `/health` (every 5 minutes keeps the free service awake). New database columns are added automatically on start.
 
 ## Project structure
 
 ```
-app/
-  main.py         routes, console and chat APIs, worker and poller
-  service.py      conversations, write ledger, retries, reminders
-  agent.py        state machine (no I/O)
-  nlu.py          rules that read messages
-  replies.py      every customer-facing message
-  tms.py          TMS client
-  llm.py          optional Groq fallback
-  brands.py       per-brand settings (+ brands.json)
-  db.py security.py config.py
-  static/         chat.html, console.html
-tests/            102 tests, plus fake_tms.py
-scripts/          eval.py, live_check.py, phrase_report.py, try.py, probe.py
-docs/             discovery.md, phrases.md
+NDR_rescue/
+├── app/
+│   ├── main.py          routes, console and chat APIs, worker and poller
+│   ├── service.py       conversations, write ledger, retries, reminders
+│   ├── agent.py         state machine (no I/O)
+│   ├── nlu.py           rules that read messages, five languages
+│   ├── replies.py       every customer-facing message, plus the spoken version
+│   ├── tms.py           TMS client
+│   ├── llm.py           optional Groq fallback
+│   ├── voice.py         phone-call webhook (Twilio)
+│   ├── guard.py         abuse, STOP and PII checks
+│   ├── brands.py        per-brand settings (reads brands.json)
+│   ├── db.py  security.py  config.py
+│   └── static/          chat, console, report, login, landing (HTML) and ui.css
+├── tests/               105 tests, plus a fake TMS that fails on purpose
+├── scripts/             eval.py, live_check.py, phrase_report.py, try.py, probe.py
+├── docs/
+│   ├── discovery.md     the M1 note
+│   ├── phrases.md       131 tested sentences in 5 languages
+│   ├── index.html       explainer site (GitHub Pages)
+│   ├── branding/        logo, banner, demo thumbnail
+│   └── img/             README screenshots
+├── ARCHITECTURE.md
+├── Dockerfile  requirements.txt  .env.example
+└── .github/workflows/ci.yml
 ```
 
 ## Known limits
@@ -174,6 +259,7 @@ docs/             discovery.md, phrases.md
 - Locks and the rate limiter live in memory, so this runs as one instance.
 - The reminder check runs about once a minute.
 - Console logins are named (`OPS_USERS`) but there are no roles and no per-brand logins.
+- Voice uses the browser's own voices. Chrome on a laptop often has only English and Hindi; Tamil and Telugu need an installed voice (Edge and Android Chrome have good ones). With no voice for a language the chat says so and stays silent instead of reading it in English. Telugu was added last and is tested less than the other four.
 
 ## AI usage log
 
@@ -187,8 +273,22 @@ Brand names such as Wakefit, boAt, Mamaearth, Plum and Lenskart Lite come from t
 
 ## Author
 
-Ashish Kumar, B.Tech ECE, IIIT Guwahati. [github.com/ashish-doing](https://github.com/ashish-doing)
+<div align="center">
+
+**Ashish Kumar** · B.Tech ECE (2nd year), IIIT Guwahati
+
+[![GitHub](https://img.shields.io/badge/GitHub-ashish--doing-181717?style=for-the-badge&logo=github)](https://github.com/ashish-doing)
+[![Portfolio](https://img.shields.io/badge/Portfolio-ashishdoing.me-0f766e?style=for-the-badge)](https://ashishdoing.me)
 
 ## Licence
 
 All rights reserved. See [LICENSE](./LICENSE).
+
+---
+
+<img src="docs/branding/redeliver-mark.svg" width="44" alt="">
+
+**Redeliver** · built solo for **India AI Open Round 2** (AccioJob) · Forward Deployed Engineer, Build track
+*Every failed delivery is one message away from fixed.*
+
+</div>

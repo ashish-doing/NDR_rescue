@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Redeliver logo">
+  <rect width="128" height="128" rx="28" fill="#0f766e"/>
+  <path d="M30 50 L64 32 L98 50 V82 L64 100 L30 82 Z" fill="none" stroke="#f6f1e7" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M30 50 L64 68 L98 50 M64 68 V100" fill="none" stroke="#f6f1e7" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M84 24 a22 22 0 0 1 22 22" fill="none" stroke="#f6f1e7" stroke-width="6" stroke-linecap="round" opacity=".0"/>
+  <path d="M96 94 a18 18 0 1 0 -2 -26" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round"/>
+  <path d="M97 58 l-1 11 l-11 -3" fill="none" stroke="#fbbf24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
