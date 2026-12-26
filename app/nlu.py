@@ -32,14 +32,14 @@ def has(text, pattern):
     return re.search(pattern, text, re.I) is not None
 
 
-_PRE = r"(?:(?:ok|okay|please|pls|plz|i said|just|hey|hello|sir|now|bhai)\s+)*"
-_POST = r"(?:\s+(?:please|pls|plz|now|sir|bhai|already|thanks|again|ever again|forever|anymore|any more))*"
+_PRE = r"(?:(?:ok|okay|please|pls|plz|i said|i want to|i wish to|i would like to|i'd like to|want to|just|hey|hello|sir|now|bhai)\s+)*"
+_POST = r"(?:\s+(?:please|pls|plz|now|sir|bhai|already|thanks|thank you|thankyou|again|ever again|forever|anymore|any more|today|tonight|from now on|i said stop|stop))*"
 _MSGS = r"(?:messages?|msgs?|texts?|sms|whatsapp(?: messages?)?|delivery messages?|these messages?|all messages?)"
 STOP_WHOLE = re.compile(
     r"^" + _PRE + r"(?:"
     r"(?:stop|unsubscribe)(?:\s+(?:it|this|now|all|me|messaging(?: me)?|texting(?: me)?|sending(?: me)?(?: " + _MSGS + r")?|" + _MSGS + r"|"
     r"spamming(?: me)?|bothering(?: me)?|calling(?: me)?))*|"
-    r"(?:do not|don'?t|dont|never)\s+(?:msg|message|text|sms|whatsapp|send me(?: any)? " + _MSGS + r")(?: me)?|"
+    r"(?:do not|don'?t|dont|never)\s+(?:msg|message|text|sms|whatsapp|send(?: me)?(?: any)?(?: more)? " + _MSGS + r"(?: to me)?)(?: me)?|"
     r"(?:do not|don'?t|dont|never)\s+(?:contact|call|ping|disturb|bother|spam)(?: me)?(?:\s+(?:again|anymore|any more|ever again|ever|forever))+|"
     r"(?:do not|don'?t|dont)\s+disturb(?: me)?|"
     r"no more (?:" + _MSGS + r"|calls?)|(?:remove|delete) (?:my )?(?:number|name|contact)|leave me alone|dnd|"
@@ -49,8 +49,8 @@ STOP_WHOLE = re.compile(
 STOP_OTHER = (r"ruko mat bhejo|\bstop\s+(bhej|msg|message)\w*|disturb\s+(mat|na)\s+kar|(ye|yeh)\s+sab\s+band|band\s+karo\s+(ye|yeh)\s+sab|\bbas\s+karo|ab\s+band\s+karo|"
               r"(parshan|pareshan|tang)\s+(mat|na)\s+kar|தொந்தரவு செய்யாதீர்|ఇబ్బంది పెట్టవద్దు|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
               r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|\bstop\s+kar|(msg|message|sms)\w*\s+(nahi|nahin)\s+(chahiye|chaiye)|"
-              r"(msg|message|sms)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|(mat|na)\s+bhej\w*\s+(msg|message|sms)|मैसेज मत|संदेश मत|मैसेज बंद|"
-              r"செய்தி அனுப்பாதீர்|(மெசேஜ்|செய்தி)\s*அனுப்ப\s*வேண்டாம்|மெசேஜ்.*வேண்டாம்|మెసేజ్.*వద్దు|పంపవద్దు|పంపకండి|ఆపండి")
+              r"(msg|message|sms)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|(mat|na)\s+bhej\w*\s+(msg|message|sms)|मैसेज मत|संदेश मत|मैसेज बंद|बंद करो\s+(मैसेज|संदेश)|"
+              r"செய்தி அனுப்பாதீர்|மெசேஜ்\s*அனுப்பாதீர்|(மெசேஜ்|செய்தி)\s*அனுப்ப\s*வேண்டாம்|மெசேஜ்.*வேண்டாம்|మెసేజ్.*వద్దు|పంపవద్దు|పంపకండి|ఆపండి")
 DELIVERY_INTENT = (r"\b(tomorrow|today|tmrw|parso|kal|aaj|day after|monday|tuesday|wednesday|thursday|friday|saturday|deliver\w*|parcel|package|"
                    r"guard|security|neighbou?rs?|gate|door|aao|aa jao|come|drop|leave the|rakh)\b|कल|आज|परसों|நாளை|இன்று|రేపు")
 

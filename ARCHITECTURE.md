@@ -213,7 +213,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 
 ## 8. Testing
 
-260 tests, all offline (`python -m pytest`, run in CI on every push).
+267 tests, all offline (`python -m pytest`, run in CI on every push).
 
 | File | Focus |
 | --- | --- |

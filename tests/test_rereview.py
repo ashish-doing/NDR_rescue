@@ -301,3 +301,12 @@ def test_when_the_first_chat_cancels_the_second_queued_chat_is_told():
     assert not now["data"].get("queued") and now["state"] == "human", now["state"]
     assert not fake.calls("reattempt")
     assert any("team" in t.lower() or "contact" in t.lower() for t in bot_texts(second))
+
+
+# ---- last wordings from the final review ----
+@pytest.mark.parametrize("text", ["please stop messaging me, thank you", "STOP!!! I said stop", "I want to unsubscribe",
+                                  "please do not send any more messages to me", "stop messaging me today", "बंद करो मैसेज",
+                                  "மெசேஜ் அனுப்பாதீர்"])
+def test_last_clear_opt_out_wordings(text):
+    assert nlu.is_stop(text), text
+    assert agent.handle(conv(), text, MONDAY).action == ("opt_out", {}), text

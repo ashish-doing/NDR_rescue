@@ -10,7 +10,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-260_passing-0f766e?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-267_passing-0f766e?style=for-the-badge)
 ![CI](https://img.shields.io/github/actions/workflow/status/ashish-doing/NDR_rescue/ci.yml?style=for-the-badge&label=CI)
 
 <br>
@@ -227,7 +227,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ## Tests
 
 ```bash
-python -m pytest                                   # 260 tests, offline
+python -m pytest                                   # 267 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md (131 sentences)
 python scripts/try.py                              # type your own sentences, no network needed
@@ -255,7 +255,7 @@ NDR_rescue/
 │   ├── brands.py        per-brand settings (reads brands.json)
 │   ├── db.py  security.py  config.py
 │   └── static/          chat, console, report, login, landing (HTML) and ui.css
-├── tests/               260 tests, plus a fake TMS that fails on purpose
+├── tests/               267 tests, plus a fake TMS that fails on purpose
 ├── scripts/             eval.py, live_check.py, phrase_report.py, try.py, probe.py
 ├── docs/
 │   ├── discovery.md     the M1 note
