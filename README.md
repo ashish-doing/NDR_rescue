@@ -294,12 +294,12 @@ Brand names such as Wakefit, boAt, Mamaearth, Plum and Lenskart Lite come from t
 
 ## Author
 
-<div align="center">
-
 **Ashish Kumar** · B.Tech ECE (2nd year), IIIT Guwahati
 
 [![GitHub](https://img.shields.io/badge/GitHub-ashish--doing-181717?style=for-the-badge&logo=github)](https://github.com/ashish-doing)
 [![Portfolio](https://img.shields.io/badge/Portfolio-ashishdoing.me-0f766e?style=for-the-badge)](https://ashishdoing.me)
+
+<div align="center">
 
 ## Licence
 
