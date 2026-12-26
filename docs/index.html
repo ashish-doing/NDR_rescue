@@ -109,7 +109,7 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
 </div>
 <table><thead><tr><th>Step</th><th>What happens</th></tr></thead><tbody>
 <tr><td>1. Start</td><td>A failed attempt arrives. Its reason picks the opening message, and the customer's profile language picks the language.</td></tr>
-<tr><td>2. Understand</td><td>Rules read the reply: day, slot, address, pincode, yes or no, STOP. If the rules miss, a small model may rephrase a short message. It never writes to the customer.</td></tr>
+<tr><td>2. Understand</td><td>Rules read the reply: day, slot, address, pincode, yes or no, STOP. If the rules miss, a small model may name one item from a fixed list for a short message. It never says yes or no and never writes to the customer.</td></tr>
 <tr><td>3. Ask for what is missing</td><td>Day and time can come in separate messages. A wrong pincode is asked again, and whatever was already given is kept.</td></tr>
 <tr><td>4. Confirm</td><td>The agent repeats the change back. Only a clear yes moves on. A no goes back to the question.</td></tr>
 <tr><td>5. Write back</td><td>One idempotent write to the delivery system, then a timeline entry. A retry can never book the same re-attempt twice.</td></tr>
@@ -140,8 +140,8 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
 
 <section id="safety" class="rv"><span class="no">05</span><h2>Safety</h2>
 <div class="row g3">
- <div class="tile"><h3>Nothing without a yes</h3><p>Every change is read back first. Silence is not consent.</p></div>
- <div class="tile"><h3>STOP is immediate</h3><p>Any language, all of that customer's orders, even after an ops takeover.</p></div>
+ <div class="tile"><h3>Nothing without a yes</h3><p>Every change is read back first. Only a reply made entirely of agreeing words counts. "Ok but change address" does not.</p></div>
+ <div class="tile"><h3>STOP is immediate</h3><p>Common phrasings in all five languages, all of that customer's orders, even after an ops takeover. Unusual wording can still be missed.</p></div>
  <div class="tile"><h3>No promises</h3><p>Refund and discount requests get a fixed "we cannot offer that" and go back to the delivery question.</p></div>
  <div class="tile"><h3>Personal data</h3><p>Phone numbers are hashed, the delivery-system key is encrypted, stored messages are masked.</p></div>
  <div class="tile"><h3>Locked doors</h3><p>Signed cookie login that sign-out really ends, lock-out after 8 wrong passwords, same-site checks on every change, no caching of private pages.</p></div>
@@ -150,7 +150,7 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
 
 <section id="proof" class="rv"><span class="no">06</span><h2>Proof it works</h2>
 <div class="row g4">
- <div class="tile"><b class="n">97</b><p>automated tests, including a delivery system that randomly returns 500s and loses replies</p></div>
+ <div class="tile"><b class="n">197</b><p>automated tests, including a delivery system that randomly returns 500s and loses replies</p></div>
  <div class="tile"><b class="n">131</b><p>sentences in 5 languages checked against the expected reply and action</p></div>
  <div class="tile"><b class="n">11 / 11</b><p>scenarios pass against the live app from a script anyone can run</p></div>
  <div class="tile"><b class="n">1</b><p>write per rescue, checked in the delivery system's timeline</p></div>

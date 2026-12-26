@@ -135,7 +135,20 @@ async def write(conv, name, payload, write_id=None):
                     conversation_id=conv["id"], tenant=conv["tenant"], ndr_id=conv["data"]["ndr_id"],
                     action=name, payload=payload, status="pending")).inserted_primary_key[0]
         except IntegrityError:
-            return "duplicate"
+            with engine.begin() as db:
+                old = db.execute(select(writes).where(
+                    writes.c.tenant == conv["tenant"], writes.c.ndr_id == conv["data"]["ndr_id"],
+                    writes.c.action == name)).mappings().first()
+            same = old is not None and dict(old["payload"] or {}) == dict(payload)
+            if old is not None and old["status"] == "rejected":       # the TMS said no before: a new try is allowed
+                write_id = old["id"]
+                with engine.begin() as db:
+                    db.execute(update(writes).where(writes.c.id == write_id).values(payload=payload, status="pending"))
+            elif same and old["status"] in ("done", "pending"):       # same request again: answer from what we already did
+                log(conv["id"], "write", f"{name}: already {old['status']}, not sent again")
+                return old["status"]
+            else:
+                return "duplicate"                                    # a different change for the same NDR needs a person
     try:
         await send_write(client_for(decrypt(conv["key_enc"])), conv, name, payload)
         status = "done"
@@ -192,7 +205,7 @@ async def receive(conv_id, text):
                 log_bot(conv_id, again, conv["data"]["names"])
                 return [again]
         tms = client_for(decrypt(conv["key_enc"]))
-        if (conv["state"] == "resolved" and (nlu.asks_status(text) or nlu.is_greeting(text))
+        if (conv["state"] == "resolved" and (nlu.asks_status(text) or nlu.is_greeting(text)) and not conv["data"].get("queued")
                 and not nlu.wants_person(text) and not nlu.is_stop(text)):
             conv["language"] = nlu.language(text, conv["language"])
             try:                                                # a booked order asks "where is it?": answer from the TMS
@@ -213,6 +226,8 @@ async def receive(conv_id, text):
         if conv["data"].get("misses", 0) > before["data"].get("misses", 0) and llm.allowed(text, conv["reason"]):
             log(conv_id, "llm", "fallback call")
             simple = await llm.simplify(text, conv["data"]["names"])
+            if simple and simple.split()[0] in ("yes", "no"):
+                simple = None               # the model never gives a yes or a no: only the customer's own words confirm
             if simple:
                 conv = before
                 turn = agent.handle(conv, simple, today, pincode_ok=lambda _: ok, hour=hour)
@@ -221,8 +236,7 @@ async def receive(conv_id, text):
         replies = turn.replies
         pending = conv["data"].get("pending") if conv["state"] == "confirming" else None
         if pending and pending[0] not in brands.settings(conv["data"]["brand"])["actions"]:
-            conv["state"] = "human"                 # this brand does not allow it
-            conv["data"].pop("pending")
+            agent.to_human(conv, f"{pending[0]} is not allowed for this brand")
             replies = [say("handoff", conv["language"])]
         if turn.action:
             name, payload = turn.action
@@ -234,9 +248,13 @@ async def receive(conv_id, text):
             elif status == "done":
                 replies = [say(f"done_{name}", conv["language"], **payload)]
             elif status == "pending":
+                queued = conv["data"].pop("booked", [name, payload])
+                conv["data"] = {**conv["data"], "queued": queued}          # not booked until the TMS accepts
                 replies = [say("pending", conv["language"])]
             else:
-                conv["state"] = "human"
+                conv["data"] = {k: v for k, v in conv["data"].items() if k not in ("booked", "queued")}
+                agent.to_human(conv, "the delivery system rejected the request" if status == "rejected"
+                               else "a different change was already written for this shipment")
                 replies = [say("handoff", conv["language"])]
 
         if conv["state"] in ("resolved", "closed", "opted_out") and not conv["resolved_at"]:
@@ -257,11 +275,24 @@ async def tick():
         unsent = db.execute(select(writes).where(writes.c.status == "pending")).mappings().all()
         waiting = db.execute(select(conversations).where(conversations.c.state.in_(["open", "confirming"]))).mappings().all()
     for w in unsent:
-        conv = load(w["conversation_id"])
-        status = await write(conv, w["action"], w["payload"], write_id=w["id"])
-        if status == "done" and w["action"] != "opt_out":
-            log_bot(conv["id"], say(f"done_{w['action']}", conv["language"], **w["payload"]), conv["data"]["names"])
-        remaining |= status == "pending"
+        async with locks[w["conversation_id"]]:        # not while a chat message is sending the same write
+            with engine.begin() as db:
+                now_status = db.execute(select(writes.c.status).where(writes.c.id == w["id"])).scalar()
+            if now_status != "pending":
+                continue
+            conv = load(w["conversation_id"])
+            status = await write(conv, w["action"], w["payload"], write_id=w["id"])
+            if w["action"] != "opt_out" and status in ("done", "rejected"):
+                conv["data"] = {k: v for k, v in conv["data"].items() if k != "queued"}
+                if status == "done":
+                    conv["data"]["booked"] = [w["action"], w["payload"]]
+                    reply = say(f"done_{w['action']}", conv["language"], **w["payload"])
+                else:
+                    agent.to_human(conv, "the delivery system rejected the request")
+                    reply = say("handoff", conv["language"])
+                save(conv)
+                log_bot(conv["id"], reply, conv["data"]["names"])
+            remaining |= status == "pending"
     for row in waiting:
         async with locks[row["id"]]:
             conv = load(row["id"])
@@ -274,7 +305,7 @@ async def tick():
             if now() - last < timedelta(minutes=config.REMIND_AFTER_MIN):
                 continue
             if conv["data"].get("reminded"):
-                conv["state"] = "human"
+                agent.to_human(conv, "no reply after the reminder")
                 log(conv["id"], "system", "No reply after reminder: handed to ops")
             else:
                 conv["data"] = {**conv["data"], "reminded": True}

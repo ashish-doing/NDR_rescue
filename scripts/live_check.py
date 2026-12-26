@@ -63,6 +63,8 @@ SCENARIOS = [
     ("Off topic", "CUSTOMER_NOT_REACHABLE", "en", ["what is the cricket score"], untouched),
     ("STOP", "CUSTOMER_NOT_REACHABLE", "en", ["STOP", "tomorrow evening"],
      lambda s: s["opted_out"] is True),
+    ("Refusal is not booked", "CUSTOMER_NOT_REACHABLE", "en", [f"{EN} evening works", "bilkul nahi"], untouched),
+    ("Soft opt-out", "CUSTOMER_NOT_REACHABLE", "en", ["please leave me alone"], lambda s: s["opted_out"] is True),
 ]
 
 

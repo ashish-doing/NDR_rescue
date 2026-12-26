@@ -71,15 +71,18 @@ async function refresh() {
   const rows = await api("conversations?" + q); if (!rows) return;
   if (!rows.length) { const e = el("div", "No conversations match. Type an AWB above to start one.", undefined); e.id = "empty"; $("rows").replaceChildren(e); }
   else $("rows").replaceChildren(...rows.map(c => {
-    const r = el("div", undefined, "row" + (c.id === current ? " on" : "")); r.tabIndex = 0;
+    const r = el("div", undefined, "row" + (c.id === current ? " on" : "") + (c.waiting ? " waiting" : "")); r.tabIndex = 0;
     const open = () => select(c);
     r.onclick = open; r.onkeydown = e => { if (e.key === "Enter") open(); };
     const chip = el("span", nice(c.state), "chip " + c.state);
-    r.append(el("b", c.awb), chip, el("small", `${nice(c.reason)} · ${c.language}`)); return r;
+    r.append(el("b", c.awb), chip, el("small", `${nice(c.reason)} · ${c.language}`));
+    if (c.waiting) r.append(el("small", "Waiting for a person", "why-wait"));
+    if (c.handoff) r.append(el("small", "Why: " + c.handoff, "why")); return r;
   }));
   $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
 }
 function select(c) {
+  $("chip").title = c.handoff ? "Why: " + c.handoff : "";
   current = c.id; currentState = c.state; document.body.classList.add("open");
   $("title").textContent = c.awb; $("chip").className = "chip " + c.state; $("chip").textContent = nice(c.state);
   $("open").hidden = false; $("take").hidden = false; $("call").hidden = !canCall; $("open").onclick = () => window.open("/chat/" + c.id, "_blank");

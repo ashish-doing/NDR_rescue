@@ -369,14 +369,20 @@ def console_config():
 
 @app.get("/api/ops/conversations", dependencies=[Depends(ops)])
 def list_conversations(state: str = "", reason: str = ""):
+    """Newest first, except chats waiting for a person, which come first. `handoff` says why the chat reached the desk."""
     c = conversations.c
-    query = select(c.id, c.awb, c.state, c.reason, c.language, c.created_at).order_by(c.created_at.desc()).limit(200)
+    query = select(c.id, c.awb, c.state, c.reason, c.language, c.created_at, c.data).order_by(c.created_at.desc()).limit(200)
     if state:
         query = query.where(c.state == state)
     if reason:
         query = query.where(c.reason == reason)
     with engine.begin() as db:
-        return [dict(r) for r in db.execute(query).mappings()]
+        rows = [dict(r) for r in db.execute(query).mappings()]
+    for row in rows:
+        data = row.pop("data") or {}
+        row["handoff"] = data.get("handoff")
+        row["waiting"] = row["state"] == "human" and not data.get("ops")      # nobody from the team has answered yet
+    return sorted(rows, key=lambda r: not r["waiting"])                       # stable: waiting first, then newest
 
 
 @app.get("/api/ops/conversations/{conv_id}", dependencies=[Depends(ops)])
@@ -398,6 +404,7 @@ async def takeover(conv_id: str, who: str = Depends(ops)):
             raise HTTPException(409, "cannot take over")
         conv["state"] = "human"
         conv["data"] = {**conv["data"], "ops": who}      # a person is on it: no automatic holding replies
+        conv["data"].setdefault("handoff", f"{who} took over")
         service.save(conv)
     service.log(conv_id, "system", f"Ops took over ({who})")
     return {"ok": True}

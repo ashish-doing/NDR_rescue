@@ -1,4 +1,5 @@
 """Small in-memory limits. They reset when the app restarts, which is fine for one instance."""
+import os
 import time
 from collections import defaultdict, deque
 
@@ -27,6 +28,11 @@ class Window:
         return len(q) >= self.limit
 
 
-def client_ip(request) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")      # Render puts the real address first
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
+def client_ip(request, hops=None) -> str:
+    """The address our own proxy saw. A caller can put anything at the START of X-Forwarded-For, so we count
+    from the END: TRUSTED_PROXY_HOPS (default 1) is how many proxies of ours sit in front of the app."""
+    hops = int(os.environ.get("TRUSTED_PROXY_HOPS", "1")) if hops is None else hops
+    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    if parts:
+        return parts[-hops] if len(parts) >= hops else parts[0]
+    return request.client.host if request.client else "?"

@@ -1,4 +1,4 @@
-# NDR Rescue: Architecture
+# Redeliver (NDR Rescue for Dellivery): Architecture
 
 > How a failed delivery becomes a confirmed re-attempt, a fixed address or a return, with one write to the TMS.
 > Back to the [README](./README.md)
@@ -7,9 +7,9 @@
 
 ## 1. Design principles
 
-1. **The model reads, the code decides.** Rules read the customer's message. A state machine decides what to say and what to write. The optional LLM can only rewrite a confusing message into simple English for the same rules. It never talks to a customer and never triggers a write.
+1. **The model reads, the code decides.** Rules read the customer's message. A state machine decides what to say and what to write. The optional LLM is a second reader: for a short message the rules missed it may name one item from a fixed list (a delivery time, cancel, pay online, change address, a person, stop) and the rules then run on that. It never says yes or no, never sees anything that looks like an address, never talks to a customer and never triggers a write.
 2. **Every customer-facing word is a template.** `app/replies.py` holds all of it, in five language styles (English, Hinglish, Hindi, Tamil, Telugu). Nothing the model produces reaches a customer, so it cannot promise a refund or a discount.
-3. **Nothing is written without a yes.** The agent repeats the decision back and waits. STOP is the only action that does not wait.
+3. **Nothing is written without a yes.** The agent repeats the decision back and waits. A reply counts as yes only when every word in it is an agreeing word ("haan ji", "ok bhai", "ஆமாம்"); "yes but cancel it", "ok what is the price?" and "ji nahi" are not. When unsure, it asks again. STOP is the only action that does not wait.
 4. **A write happens once.** Each write is recorded first (unique per tenant, NDR and action), then sent with an Idempotency-Key, and retried with the same key.
 5. **The agent has no I/O.** `agent.py` takes a conversation and a message and returns replies and an action. That makes it testable without a database or a network.
 
@@ -76,7 +76,9 @@ sequenceDiagram
     S-->>C: "Done. Delivery is booked."
 ```
 
-If the TMS stays down for all 5 tries, the ledger row stays `pending`, the customer is told it is noted but not confirmed, and the worker resends it with the same key.
+If the TMS stays down for all 5 tries, the ledger row stays `pending`, the customer is told it is noted but not confirmed, and the worker resends it with the same key. Until the TMS accepts, the chat holds the request as `queued`, not `booked`, so "where is my order?" answers "not confirmed yet". The worker takes the same per-chat lock as a customer message, so a write that is still in flight is never sent or announced twice.
+
+A second chat for the same NDR and action does not hand off if the request is the same: it is answered from the earlier write. A different change for the same NDR goes to a person, and a write the TMS rejected may be tried again.
 
 ### 3.2 One message, step by step
 
@@ -84,7 +86,7 @@ If the TMS stays down for all 5 tries, the ledger row stays `pending`, the custo
 2. If an ops person has taken over, store the message and say nothing.
 3. Check the pincode with the TMS if the message contains one.
 4. `agent.handle` runs, in this order: STOP, abuse, discount demand, off-topic, yes/no on a pending question, return, prepaid, address, delivery slot.
-5. If the rules did not understand and the LLM is allowed for this message, rewrite it into simple English and run the agent again.
+5. If the rules did not understand and the LLM is allowed for this message, ask it to name one item from the fixed list and run the agent again on that. A yes or no from the model is thrown away.
 6. If the agent returned an action, write it (section 3.1). Reply with the template for the result.
 7. Save the conversation and the timeline events.
 
@@ -118,7 +120,9 @@ stateDiagram-v2
 - **Slot.** Words (subah, dopahar, shaam, raat, morning, afternoon, evening) or a clock time ("5 baje").
 - **Limits.** Today to 3 days ahead, no Sunday. A slot that is already over today is refused (morning ends 12:00, afternoon 16:00, evening 20:00 IST).
 - **Address.** Collected over several messages: line 1, landmark, pincode. The pincode must be 6 digits and serviceable according to `GET /v1/pincodes/{pin}`.
-- **Yes and no.** The "no" check runs first, so "sahi nahi hai" is not read as "sahi".
+- **Yes and no.** Any refusal word anywhere (nahi, mat, not, don't, cancel, venam, வேண்டாம், నహీ...) beats yes. Yes needs every word to be an agreeing word. What the customer refused ("don't come tomorrow morning", "cancel the morning slot", "I am not at home tomorrow", "out of town till Friday") is removed before days and slots are read, so it is never proposed back.
+- **Tanglish.** "naalaiku maalai", "seri", "aama", "venam" are read as tomorrow, evening, yes and no.
+- **Abuse.** Slurs close the chat. Mild rudeness ("worst", "useless") closes it only if the message asks for nothing else, so "worst case send tomorrow evening" is a booking. "Is this a scam?" goes to a person.
 - **Speaking.** Every bot message is stored with two extra fields: `speech` (how to say it) and `vlang` (the voice language). Hinglish is shown in Roman letters but spoken with the Hindi wording by a Hindi voice, because a Hindi voice reading English letters sounds forced. Spoken text uses full weekday and month names ("Saturday 26 December"), pincodes digit by digit and no abbreviations. The browser picks the best installed voice for `vlang`; if the device has none (for example Telugu on a plain Windows install) the page says so instead of letting an English voice read out only the numbers. Tapping an old message uses that message's own voice language, not the current dropdown.
 - **Misses.** After 3 messages that are not understood, the chat goes to the desk. While a question is pending, the agent repeats it.
 - **Brands.** `app/brands.json` sets allowed actions, languages, tone, display name and colour per brand.
@@ -188,9 +192,9 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | Concern | Control | Where |
 | --- | --- | --- |
 | No refund or discount promises | Customers only receive templates. Discount and refund words get a fixed refusal and offer a new slot or a return | `replies.py`, `nlu.wants_discount` |
-| STOP | Checked before everything, in several languages. Calls the TMS opt-out, stores a hashed phone number, and silences that customer in every chat | `agent.py`, `service.py`, `opt_outs` |
+| STOP | Checked before everything, in the common phrasings of the five languages ("stop", "please stop", "leave me alone", "do not disturb", "band karo ye sab", ...). Unusual wording can be missed. Calls the TMS opt-out, stores a hashed phone number, and silences that customer in every chat | `agent.py`, `service.py`, `opt_outs` |
 | PII in stored messages | Phones, emails and the customer's name are masked before a message is stored | `security.mask` |
-| PII to the LLM | The model is called only for short messages with no run of 3 or more digits, never in address chats. Names are masked and every digit is replaced | `llm.allowed`, `security.mask_for_llm` |
+| PII to the LLM | The model is called only for short messages with no run of 3 or more digits, never in address chats and never when the text looks like an address (house, road, near, landmark, ...). Names are masked and every digit is replaced | `llm.allowed`, `security.mask_for_llm` |
 | PII in logs | The worker logs only the exception type. No message text goes to logs | `main.py` |
 | Phone numbers at rest | Stored as an HMAC hash | `security.digest` |
 | TMS key at rest | Encrypted with a key derived from `SECRET_KEY` | `security.encrypt` |
@@ -207,7 +211,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 
 ## 8. Testing
 
-105 tests, all offline (`python -m pytest`, run in CI on every push).
+197 tests, all offline (`python -m pytest`, run in CI on every push).
 
 | File | Focus |
 | --- | --- |
@@ -216,6 +220,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | `test_stress.py` | About 40 wordings that are not in the samples |
 | `test_api.py` | Full chat, reminder then hand-off, STOP across chats, branding, health |
 | `test_llm.py` | What may leave the server, failures mean "no answer" |
+| `test_judge.py` | Cases from an outside review: refusals are never booked, Tanglish and Tamil yes, soft STOP, rude-but-booking, cancelled slots and days, address shapes, not booked while the TMS is down, no double Done, repeat shipment, model yes ignored, hand-off reasons |
 | `test_flaky_tms.py` | 10 shipments against a TMS with random 500s and lost replies: every one booked exactly once |
 
 Other checks: `scripts/eval.py` scores the 300 sample conversations, `scripts/phrase_report.py` writes `docs/phrases.md` for a person to read, and `scripts/live_check.py` runs 11 scenarios against a deployed app and reads the result back from the TMS.

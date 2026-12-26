@@ -10,8 +10,12 @@ HINGLISH = re.compile(r"\b(hai|hain|nahi|nahin|haan|kal|parso|karo|kar|bhej\w*|m
                       r"lunga|abhi|wapas|mat|band|shaam|subah|dopahar|aaj|ghar|bhaiya|accha|batao|ho|ke|ka|ki|ko|pe|ne|se|mujhe|meri|mera|mere|aap|aapka|yaar|bahan|bhai|paas|dena|dijiye|kijiye|kardo|karna|aana|jana|sunoo|toh|ravivar|nhi|nhin|ji|sham|kaal)\b", re.I)
 
 
+TANGLISH = re.compile(r"\b(naalai\w*|nalai\w*|maalai|malai|kaalai|kalai|madhiyam|mathiyam|inniku|innaiku|indru|inru|"
+                      r"venam|venaam|vendam|seri|sari|seringa|aama|aamam|aam|illai|illa|saringa)\b", re.I)
+
+
 def language(text: str, previous: str) -> str:
-    if TAMIL.search(text):
+    if TAMIL.search(text) or TANGLISH.search(text):
         return "ta"
     if TELUGU.search(text):
         return "te"
@@ -29,16 +33,35 @@ def has(text, pattern):
 
 
 def is_stop(t):
-    return has(t.strip(" .!"), r"^(stop|unsubscribe|stop it|ruko mat bhejo)$") or has(
-        t, r"stop\s+(bhej|messag|sending|texting|contacting|calling)|unsubscribe|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
+    return has(t.strip(" .!"), r"^(stop|unsubscribe|stop it|ruko mat bhejo|(please|pls|plz)\s+stop)$") or has(
+        t, r"stop\s+(bhej|messag|sending|texting|contacting|calling|this|it\b|now|all|these)|unsubscribe|"
+           r"leave me alone|do\s*n[o']?t\s+disturb|\bdnd\b|disturb\s+(mat|na)\s+kar|(ye|yeh)\s+sab\s+band|band\s+karo\s+(ye|yeh)\s+sab|"
+           r"\bbas\s+karo|ab\s+band\s+karo|(parshan|pareshan|tang)\s+(mat|na)\s+kar|தொந்தரவு செய்யாதீர்|ఇబ్బంది పెట్టవద్దు|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
            r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|(do not|don'?t)\s+(message|text|contact|call)\s+me|"
            r"\bstop\s+kar|(msg|message|sms|call)\w*\s+(nahi|nahin)\s+(chahiye|chaiye)|(msg|message|sms|call)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|"
            r"मैसेज मत|संदेश मत|मैसेज बंद|செய்தி அனுப்பாதீர்|పంపవద్దు|పంపకండి|ఆపండి")
 
 
+def is_strong_abuse(t):
+    return has(t, r"idiot|stupid|go to hell|shut up|pagal|dimaag mat|chutiy|harami|madarchod|behenchod|bhosd|gandu|kamin[ae]|"
+                  r"पागल|முட்டாள்|పిచ్చి")
+
+
+def is_mild_abuse(t):
+    """Rude about the service. Only ends the chat when the message asks for nothing else."""
+    return has(t, r"useless|worst|nonsense|bakwas|bekaar|bekar|fraud\s+(company|hai)|company\s+fraud|\bscam\b|"
+                  r"बेकार|बकवास|பயனற்ற|పనికిరాని|చెత్త")
+
+
 def is_abuse(t):
-    return has(t, r"idiot|useless|stupid|go to hell|worst|nonsense|shut up|bakwas|bekaar|bekar|pagal|dimaag mat|"
-                  r"chutiy|harami|madarchod|behenchod|bhosd|gandu|kamin[ae]|fraud\s+(company|hai)|company\s+fraud|\bscam\b|बेकार|पागल|बकवास|பயனற்ற|முட்டாள்|పనికిరాని|చెత్త|పిచ్చి")
+    return is_strong_abuse(t) or is_mild_abuse(t)
+
+
+def abusive(t, today):
+    """Abuse that should close the chat. "worst case send tomorrow evening" is a booking; "is this a scam?" is a question."""
+    if is_strong_abuse(t):
+        return True
+    return is_mild_abuse(t) and "?" not in t and day_offset(t, today) is None and slot(t) is None
 
 
 def wants_discount(t):
@@ -50,7 +73,14 @@ def is_off_topic(t):
     return has(t, r"cricket|\bmatch\b|\bscore\b|weather|movie|phone batao|good phone|accha phone|मैच|फ़िल्म|மேட்ச்|క్రికెట్|మ్యాచ్|సినిమా")
 
 
+STRONG_RTO = (r"never ordered|not ordered|didn'?t order|order\s+(kiya|kia)\s+(hi\s+)?nahi|order\s+hi\s+nahi|order\s+nahi\s+(kiya|kia)|"
+              r"cancel\s+(my\s+|the\s+)?order|order\s+cancel|return|send it back|wapas|not interested|वापस|ऑर्डर नहीं|ஆர்டர்|ఆర్డర్")
+
+
 def wants_rto(t):
+    if has(t, SLOT_CANCEL) or (has(t, r"morning|afternoon|evening|tomorrow|today|subah|shaam|dopahar|\bkal\b|\baaj\b|सुबह|शाम|कल|आज|"
+                                      r"நாளை|காலை|மாலை|రేపు|ఉదయం|సాయంత్రం|naalai|maalai") and not has(t, STRONG_RTO)):
+        return False
     if has(t, r"cancel\s+(mat|nahi|na)\b|(don'?t|do not)\s+(cancel|return)|रद्द (मत|न)|ரத்து செய்யாதீர்"):
         return False
     return has(t, r"never ordered|not ordered|didn'?t order|order\s+(kiya|kia)\s+(hi\s+)?nahi|order\s+hi\s+nahi|order\s+nahi\s+(kiya|kia)|cancel|"
@@ -85,9 +115,42 @@ NEGATED = (r"\bnot\s+(today|tomorrow)\b|\b(aaj|kal|parso|today|tomorrow)\s+(nahi
            r"(आज|कल|परसों)\s+नहीं|(ఈ ?రోజు|రేపు|ఎల్లుండి)\s+(వద్దు|కాదు|వీలుకాదు)")
 
 
+SLOT_CANCEL = (r"cancel\s+(the\s+|that\s+|this\s+)?(morning|afternoon|evening|today|tomorrow|slot|time)|"
+               r"(slot|time|booking)\s+cancel|(morning|afternoon|evening)\s+slot\s+(cancel|nahi|not)")
+
+UNAVAILABLE = (r"(out of town|out of station|outstation|away|travell?ing|not (here|home|at home|available)|busy|bahar|bahaar|ooru)\s+"
+               r"(till|until|upto|up to|tak|se)\s+\w+|\w+\s+tak\s+(bahar|bahaar|out|away|busy|nahi|nhi)")
+
+NEGATED_PHRASE = (r"(don'?t|do not|dont|never)\s+(come|deliver|send|bring|arrive|ship)\w*\s+(it\s+)?(on\s+|in\s+|at\s+)?(the\s+)?"
+                  r"(day after tomorrow|tomorrow|today|morning|afternoon|evening)(\s+(morning|afternoon|evening))?|"
+                  r"(don'?t|do not|dont)\s+want\s+(it\s+)?(in|on|at)\s+(the\s+)?(morning|afternoon|evening|tomorrow|today)|"
+                  r"\bnot\s+(in\s+)?(the\s+)?(morning|afternoon|evening)\b|"
+                  r"(morning|afternoon|evening|subah|dopahar|shaam|sham|सुबह|दोपहर|शाम)\s+(me|mein|ko|में)?\s*(nahi|nhi|nahin|mat|na|नहीं)\b|"
+                  r"(kal|aaj|parso)\s+(mat|na)\s+(aana|aao|bhejna|bhejo|aaiye)|(कल|आज)\s+मत\s+(आना|आओ)|"
+                  + SLOT_CANCEL + "|" + UNAVAILABLE)
+
+
+_D = (r"(?:day after tomorrow|tomorrow|today|tmrw|kal|aaj|parso|morning|afternoon|evening|subah|shaam|sham|dopahar|"
+      r"monday|tuesday|wednesday|thursday|friday|saturday|\d{1,2}(?:st|nd|rd|th))")
+_NEG_AFTER = (r"(?:i\s+am\s+|i'?m\s+|main\s+)?(?:not\s+(?:possible|available|free|ok|okay|convenient|home|at\s+home|here)|cannot|can'?t|won'?t|"
+              r"nahi\s+(?:chalega|hoga|ho\s+payega|ho\s+paayega|aa\s+sakta|ho\s+sakta|milunga|rahunga)|nhi\s+(?:chalega|hoga)|mushkil|bahar|out\s+of\s+station|busy)")
+NEGATED_PHRASE += (r"|\b" + _D + r"(?:\s+" + _D + r"){0,2}\s+" + _NEG_AFTER +
+                   r"|(?:not\s+(?:at\s+)?(?:home|here|available|free)|out\s+of\s+station|busy|bahar\s+(?:hu|hoon|hun|hai)?|can'?t\s+(?:do|make\s+it))\s+"
+                   r"(?:on\s+|in\s+|at\s+)?(?:the\s+)?" + _D + r"(?:\s+" + _D + r")?")
+
+
+def clean(t):
+    """The message with the things the customer said NO to taken out, so we never book what they refused."""
+    return re.sub(NEGATED, " ", re.sub(NEGATED_PHRASE, " ", t, flags=re.I), flags=re.I)
+
+
+def refused_slot(t):
+    return has(t, NEGATED_PHRASE) and clean(t) != t
+
+
 def day_offset(t, today):
     """Days from today (may be more than 3; the agent rejects those). None if no day."""
-    t = re.sub(NEGATED, " ", t, flags=re.I)          # "kal nahi, parso" means parso
+    t = clean(t)                                       # "kal nahi, parso" means parso
     if has(t, r"next week|agle (hafte|week)|अगले हफ्ते|அடுத்த வாரம்|వచ్చే వారం"):
         return 7
     count = re.search(r"(?<!\w)(\d|one|two|three|ek|do|teen|char|एक|दो|तीन)\s*"
@@ -123,9 +186,9 @@ def day_offset(t, today):
                 return ahead
     if has(t, r"day after tomorrow|\bparso|परसों|நாளை மறுநாள்|ఎల్లుండి"):
         return 2
-    if has(t, r"tomorrow|\btmrw\b|\bka+l\b|कल|நாளை|రేపు"):
+    if has(t, r"tomorrow|\btmrw\b|\bka+l\b|कल|நாளை|రేపు|\bn[ae]+l+ai\w*"):
         return 1
-    if has(t, r"\btoday\b|\baaj\b|आज|இன்று|ఈ ?రోజు|ఇవాళ"):
+    if has(t, r"\btoday\b|\baaj\b|आज|இன்று|ఈ ?రోజు|ఇవాళ|\b(inniku|innaiku|indru|inru)\b"):
         return 0
     for number, pattern in enumerate(WEEKDAYS):
         if has(t, pattern):
@@ -141,10 +204,14 @@ SLOT_WORDS = {"morning": "morning", "afternoon": "afternoon", "evening": "evenin
               "dopahar": "afternoon", "shaam": "evening", "sham": "evening"}
 
 
+NOT_SLOTS = {"scam", "same", "some", "came", "game", "name", "time", "shame", "seem", "term", "team", "them"}
+
+
 def slot(t):
-    for name, pattern in [("morning", r"morning|\bmorn\b|\bsubah|सुबह|காலை|ఉదయం"),
-                          ("afternoon", r"afternoon|(after|ke baad)\s*lunch|lunch\s+ke\s+baad|\bnoon\b|\bd[ou]p[ae]har|दोपहर|மதியம்|మధ్యాహ్నం"),
-                          ("evening", r"evening|\beve\b|\bsh?aa?m\b|\braat\b|\bnight\b|शाम|மாலை|సాయంత్రం|రాత్రి")]:
+    t = clean(t)
+    for name, pattern in [("morning", r"morning|\bmorn\b|\bsubah|सुबह|காலை|ఉదయం|\bk[ae]+l?ai\b|\bkalai\b"),
+                          ("afternoon", r"afternoon|(after|ke baad)\s*lunch|lunch\s+ke\s+baad|\bnoon\b|\bd[ou]p[ae]har|दोपहर|மதியம்|మధ్యాహ్నం|\bm[ae]dh?iy?am\b|\bmathiyam\b"),
+                          ("evening", r"evening|\beve\b|\bsh?aa?m\b|\braat\b|\bnight\b|शाम|மாலை|సాయంత్రం|రాత్రి|\bm[ae]+l?ai\b|\bmaalai\b")]:
         if has(t, pattern):
             return name
     clock = re.search(r"\b(\d{1,2})\s*(am|pm|baje|बजे)", t, re.I)
@@ -154,21 +221,50 @@ def slot(t):
             return "morning"
         return "afternoon" if hour < 4 else "evening"
     for word in re.findall(r"[a-z]{4,}", t.lower()):          # typos like "even", "mornin", "evning"
+        if word in NOT_SLOTS:
+            continue
         close = get_close_matches(word, SLOT_WORDS, n=1, cutoff=0.72)
         if close:
             return SLOT_WORDS[close[0]]
     return None
 
 
+NO_WORDS = r"(?:no|nope|nah+|nahi|nahin|nhi|nhin|not|don'?t|dont|never|cancel|mat|galat|wrong|venam|venaam|vendam|vendaam|illai|illa|"\
+           r"नहीं|मत|गलत|இல்லை|வேண்டாம்|வேணாம்|இல்ல|కాదు|వద్దు|లేదు|తప్పు)"
+
+
 def is_no(t):
-    return has(t, NEGATED) or has(t, r"^\W*(no|nope|nah+|n|nahi|nahin|nhi|nhin|na|galat|wrong|not)\b|^\W*(नहीं|गलत|இல்லை|வேண்டாம்|కాదు|వద్దు|లేదు)|"
-                  r"not (correct|right|ok)|that'?s wrong|(sahi|theek|thik) nahi|सही नहीं|ठीक नहीं|சரியில்லை|సరికాదు|సరిగా లేదు|తప్పు")
+    """Any refusal anywhere in the message. Wider than yes on purpose: when unsure, do not book."""
+    if has(t, NEGATED) or has(t, r"(?<![\w])" + NO_WORDS + r"(?![\w])") or has(
+            t, r"rehne\s+d[eo]|chho?d(o|\s+do)\b|leave it|forget it|\bskip\b|let it be|zaroorat nahi|^\W*(n|na)\W*$|^\W*na\s|(sahi|theek|thik)\s+nahi|सही नहीं|ठीक नहीं|சரியில்லை|సరికాదు|సరిగా లేదు|\bna\b\s*$"):
+        return True
+    return False
+
+
+YES_WORDS = {"yes", "yeah", "yep", "yup", "yea", "ya", "y", "yaa", "sure", "ok", "okay", "oky", "k", "kk", "haan", "han", "ha", "haa",
+             "haanji", "hanji", "hn", "ji", "jee", "sahi", "theek", "thik", "bilkul", "confirm", "confirmed", "correct", "right",
+             "done", "kar", "karo", "kardo", "do", "chalega", "chalo", "chalegi", "go", "ahead", "you", "got", "it", "please", "pls", "plz",
+             "bhai", "bhaiya", "sir", "madam", "mam", "maam", "bro", "hai", "he", "that", "thats", "that's", "is", "fine", "perfect", "great",
+             "good", "alright", "absolutely", "definitely", "of", "course", "sounds", "works", "its", "it's", "bhi", "ye", "yeh", "yehi",
+             "wahi", "same", "dijiye", "kijiye", "please", "sab", "aamam", "aama", "aam", "ama", "seri", "sari", "seringa", "saringa", "ok", "okk",
+             "ohh", "avunu", "sare", "alage", "i", "agree", "agreed", "ofcourse", "okie", "yas", "thing",
+             "हाँ", "हां", "हा", "जी", "ठीक", "है", "सही", "बिल्कुल", "बिलकुल", "कर", "दो", "करो", "ओके", "चलेगा", "भैया", "भाई",
+             "ஆம்", "ஆமாம்", "சரி", "சரிங்க", "ஓகே", "ஆமா", "சரியா",
+             "అవును", "ఔను", "సరే", "అలాగే", "ఓకే", "సరి"}
+YES_WORDS.discard("சரியா")                   # "சரியா?" is a question, not an answer
 
 
 def is_yes(t):
-    return not is_no(t) and has(
-        t, r"^\W*(yes|yeah|yep|yup|yea|ya|y|sure|you got it|got it|go ahead|do it|kar\s?do|kardo|chalega|chalo|done|correct|ok|okay|haan|han|ha|ji|sahi|theek|thik|bilkul|confirm)\b|"
-           r"^\s*👍|हाँ|हां|सही है|ठीक है|ஆம்|^\W*சரி|^\W*(అవును|ఔను|సరే|అలాగే|ఓకే)")
+    """Yes only when EVERY word is an agreeing word. "yes but cancel it", "ok what is the price" and "ji, aap kaun?" are not yes."""
+    if "?" in t or "？" in t or is_no(t):
+        return False
+    words = re.sub(r"[^\w\u0900-\u0DFF'’]+", " ", re.sub(r"[👍👌✅🙏]", " yes ", t.lower())).split()
+    if not words or len(words) > 6:
+        return False
+    if not all(w in YES_WORDS or re.fullmatch(r"y+e+s+|o+k+a*y*|ha+n+|ha+|ye+a*h*|ya+", w) for w in words):
+        return False
+    return not all(w in ("it", "is", "that", "that's", "thats", "its", "it's", "of", "you", "he", "hai", "please", "pls", "plz",
+                         "sir", "madam", "mam", "maam", "bhai", "bhaiya", "bro", "bhi", "sab", "kar", "jee", "i", "thing", "same", "of") for w in words)
 
 
 def pincode(t):
@@ -179,22 +275,32 @@ def pincode(t):
     return found[-1], len(found[-1]) == 6 and found[-1][0] != "0"
 
 
+ADDRESS_WORDS = r"\b(road|rd|nagar|colony|street|lane|sector|niwas|nivas|apartments?|society|chowk|gali|marg|market|bazaar|bazar|village|vihar|enclave|extension|layout|cross|main|block|phase|mohalla|ward|tower|residency|heights|villa)\b"
+LANDMARK = r"(?:\bnear\b|\bnearby\b|\blandmark\b|\bopposite\b|\bopp\b\.?|\bbeside\b|\bbehind\b|\bnext to\b)"
+
+
 def address(t):
     """Pull line1 and landmark out of a free-text address."""
     t = re.split(r"address\s*:", t, flags=re.I)[-1]       # "Full address: ..." starts here
     start = re.search(r"\b(flat|house|plot|door|shop|room|h\.?\s?no)\b|\b[A-Z]-?\d+|\b\d{1,4}[,/ ]", t, re.I)
-    if not start:
+    if start:
+        t = t[start.start():]
+    elif not has(t, ADDRESS_WORDS):          # no house number and no street word: not an address
         return {}
     line, landmark = [], None
-    for part in t[start.start():].split(","):
-        part = part.strip(" .।")
-        found = (re.search(r"(?:\bnear\b|\blandmark\b|\bopposite\b)\s+(.+)", part, re.I)
-                 or re.search(r"(.+?)\s*(?:ke paas|के पास|அருகில்|దగ్గర|సమీపంలో|పక్కన)", part, re.I))
-        if found:
-            landmark = found.group(1).strip()
+    for part in t.split(","):
+        part = re.sub(r"(?<!\d)\d{6}(?!\d)", "", part).strip(" .।-")        # the pincode is kept separately
+        if not part:
+            continue
+        found = re.search(r"(.*?)\s*" + LANDMARK + r"\s+(.+)", part, re.I) \
+            or re.search(r"()(.+?)\s*(?:ke paas|के पास|அருகில்|దగ్గర|సమీపంలో|పక్కన)", part, re.I)
+        if found and not landmark:
+            before, landmark = found.group(1).strip(" ."), found.group(2).strip()
+            if before:
+                line.append(before)          # "14 Gandhi Road near SBI bank": the house part is line 1
         elif re.search(r"pin\s?code|\bpin\b|पिनकोड|பின்கோடு|పిన్|^\d{5,7}\b", part, re.I):
             continue
-        elif not landmark:
+        else:
             line.append(part)
     result = {"line1": ", ".join(line)}
     if landmark:
@@ -224,6 +330,7 @@ def is_greeting(t):
 
 
 def wants_person(t):
-    return has(t, r"\b(human|real person|live agent|an agent|executive|manager|customer care|customer support|support team|your team|the team)\b|"
+    return has(t, r"\b(scam|fraud|fake)\b.*\?|\bis (this|it) (real|genuine|legit)\b|\bwho are you\b|\baap kaun\b|"
+                  r"\b(human|real person|live agent|an agent|executive|manager|customer care|customer support|support team|your team|the team)\b|"
                   r"insaan|kisi se baat|banda|team se baat|"
                   r"इंसान|ह्यूमन|कस्टमर केयर|टीम से बात|மனிதர்|మనిషి|మనుషులు|కస్టమర్ కేర్|మీ బృందం|ఏజెంట్")

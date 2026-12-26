@@ -10,20 +10,22 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-105_passing-0f766e?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-197_passing-0f766e?style=for-the-badge)
 ![CI](https://img.shields.io/github/actions/workflow/status/ashish-doing/NDR_rescue/ci.yml?style=for-the-badge&label=CI)
 
 <br>
 
 [![Live demo](https://img.shields.io/badge/Live_demo-ndr--rescue.onrender.com-0f766e?style=for-the-badge)](https://ndr-rescue.onrender.com)
 [![Demo video](https://img.shields.io/badge/Demo_video-watch-b91c1c?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/REPLACE_VIDEO_ID)
-[![Explainer](https://img.shields.io/badge/Explainer_site-read-1c1917?style=for-the-badge)](https://ashish-doing.github.io/NDR_rescue/)
+[![Explainer](https://img.shields.io/badge/Explainer_site-read-1c1917?style=for-the-badge)](https://ashishdoing.me/NDR_rescue/)
 
 [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md) · [Evaluation map](#evaluation-map) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Known limits](#known-limits)
 
 </div>
 
 ---
+
+**Names:** Redeliver is the product; "Dellivery NDR Rescue" is the brief it answers (Dellivery is the delivery platform it plugs into).
 
 **Built for:** India AI Open Round 2 · AccioJob · Forward Deployed Engineer (Build) · problem "Dellivery NDR Rescue: save failed deliveries on WhatsApp".
 
@@ -103,7 +105,7 @@ Full diagram, data model and trade-offs: [ARCHITECTURE.md](./ARCHITECTURE.md).
 | TMS client | Retries with backoff, 30/min limiter, pagination, Idempotency-Key | `app/tms.py` |
 | Write ledger | One write per NDR and action, even after crashes or lost replies | `app/service.py`, `app/db.py` |
 | Timeline | Every message, write and system event per shipment | `events` table |
-| Ops console | Live list, filters, chat view, take over, reply, metrics | `app/static/console.html` |
+| Ops console | Live list, filters, chat view, take over, reply, metrics. Chats waiting for a person come first, each with the reason it reached the desk | `app/static/console.html` |
 | Safety | PII masked, templates only, STOP across chats | [Architecture, section 7](./ARCHITECTURE.md#7-safety-and-privacy) |
 | Per-brand settings | Allowed actions, languages, tone, name, colour | `app/brands.json` |
 | Cost per rescue | Estimate from message and model-call counts | `/api/ops/metrics` |
@@ -209,11 +211,11 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ## Tests
 
 ```bash
-python -m pytest                                   # 105 tests, offline
+python -m pytest                                   # 197 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md (131 sentences)
 python scripts/try.py                              # type your own sentences, no network needed
-python scripts/live_check.py                       # 11 scenarios against the deployed app + sandbox
+python scripts/live_check.py                       # 13 scenarios against the deployed app + sandbox
 ```
 
 ## Deploy
@@ -237,7 +239,7 @@ NDR_rescue/
 │   ├── brands.py        per-brand settings (reads brands.json)
 │   ├── db.py  security.py  config.py
 │   └── static/          chat, console, report, login, landing (HTML) and ui.css
-├── tests/               105 tests, plus a fake TMS that fails on purpose
+├── tests/               197 tests, plus a fake TMS that fails on purpose
 ├── scripts/             eval.py, live_check.py, phrase_report.py, try.py, probe.py
 ├── docs/
 │   ├── discovery.md     the M1 note
@@ -252,6 +254,9 @@ NDR_rescue/
 
 ## Known limits
 
+- A yes must be made only of agreeing words, so "ok thanks" or "yes, but evening" is asked again instead of booked. That costs a message now and then and avoids wrong writes.
+- STOP is matched on common phrasings in five languages. Unusual wording can be missed.
+- Keep the Twilio variables unset on the public app: the shared test login could otherwise place calls.
 - Understanding is rule based. Unusual wording is missed; after 3 misses the chat goes to the desk. The 300 samples score 300/300, but I wrote the rules while reading them, so treat that number as a floor on effort, not a measure of accuracy.
 - "Rescued" counts bookings, address fixes and prepaid switches. It does not know whether the parcel was then delivered.
 - Cost per rescue uses placeholder prices.

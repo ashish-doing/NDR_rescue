@@ -17,6 +17,13 @@ class Turn:
     action: tuple | None = None      # (name, payload) to write to the TMS
 
 
+def to_human(conv, reason):
+    """Hand the chat to a person and keep the reason, so the console can show why."""
+    conv["state"] = "human"
+    conv["data"].pop("pending", None)
+    conv["data"]["handoff"] = reason
+
+
 def confirm(conv, name, payload):
     conv["data"]["pending"] = [name, payload]
     conv["state"] = "confirming"
@@ -83,23 +90,24 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         return Turn([say("stopped", lang)], ("opt_out", {}))
     if conv["state"] in ("opted_out", "human", "closed"):
         return Turn()                           # stay quiet
-    if nlu.is_abuse(text):
+    if nlu.abusive(text, today):
         conv["state"] = "closed"
         return Turn([say("goodbye", lang)])
     if conv["state"] == "resolved":
         if nlu.wants_person(text):
-            conv["state"] = "human"
+            to_human(conv, "customer asked for a person")
             return Turn([say("handoff", lang)])
         if nlu.is_thanks_bye(text) and not nlu.asks_status(text):
             return Turn([say("thanks", lang)])  # "ok", "bye": not a request, so no ticket for the team
+        if (nlu.asks_status(text) or nlu.is_greeting(text)) and data.get("queued"):
+            return Turn([say("pending", lang)])  # the write has not gone through yet: do not say it is booked
         if (nlu.asks_status(text) or nlu.is_greeting(text)) and data.get("booked"):
             name, payload = data["booked"]      # the service layer answers with the live status; this is the fallback
             return Turn([say(f"done_{name}", lang, **payload)])
-        conv["state"] = "human"                 # a second change needs a person
+        to_human(conv, "asked for a second change after the booking")     # a second change needs a person
         return Turn([say("handoff", lang)])
     if nlu.wants_person(text):
-        conv["state"] = "human"
-        data.pop("pending", None)
+        to_human(conv, "customer asked for a person")
         return Turn([say("handoff", lang)])
     if nlu.wants_discount(text):
         conv["state"] = "open"
@@ -120,7 +128,8 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
     if nlu.is_no(text) and day is not None and when is None and conv["state"] == "confirming":
         data.get("slot_parts", {}).pop("date", None)
 
-    if conv["state"] == "confirming" and pin is None and day is None and when is None:
+    cancels = nlu.is_no(text) and nlu.wants_rto(text) and nlu.has(text, nlu.STRONG_RTO + r"|cancel")
+    if conv["state"] == "confirming" and pin is None and day is None and when is None and not cancels:
         if nlu.is_yes(text):
             name, payload = data.pop("pending")
             data["booked"] = [name, payload]
@@ -199,9 +208,14 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         if conv["state"] == "confirming" and data.get("pending"):
             return confirm(conv, *data["pending"])
         return Turn([prompt_for(conv, today, hour)])
+    if nlu.refused_slot(text):                  # "don't come tomorrow morning": we know what they refused, not what they want
+        data.pop("slot_parts", None)
+        data.pop("pending", None)
+        conv["state"] = "open"
+        return Turn([prompt_for(conv, today, hour)])
     data["misses"] = data.get("misses", 0) + 1
     if data["misses"] >= 3:                     # stop looping, bring in a person
-        conv["state"] = "human"
+        to_human(conv, "three messages we could not understand")
         return Turn([say("handoff", lang)])
     if conv["state"] == "confirming" and data.get("pending"):      # repeat the question we are waiting on
         return confirm(conv, *data["pending"])
