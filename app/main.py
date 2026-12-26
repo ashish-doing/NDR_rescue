@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 
 from app import brands, config, guard, replies, service, voice
-from app.security import digest
+from app.security import digest, mask
 from app.db import conversations, engine, events, writes
 from app.tms import TMSError, TMSUnavailable
 
@@ -141,7 +141,7 @@ async def eval_start(body: Start):
 
 @app.post("/api/eval/conversations/{conv_id}/messages", dependencies=[Depends(hooks_on)])
 async def eval_message(conv_id: str, body: Message):
-    replies = await service.receive(conv_id, body.text)
+    replies = await service.receive(conv_id, body.text[:1000])        # same cap as the customer chat
     if replies is None:
         raise HTTPException(404)
     return {"messages": wrap(replies)}
@@ -415,7 +415,7 @@ def ops_message(conv_id: str, body: Message, who: str = Depends(ops)):
     conv = service.load(conv_id)
     if not conv or conv["state"] != "human":
         raise HTTPException(409, "take over first; opted-out customers cannot be messaged")
-    service.log(conv_id, "ops", body.text)
+    service.log(conv_id, "ops", mask(body.text, conv["data"]["names"]))        # phone numbers and emails are not stored in clear
     if not conv["data"].get("ops"):
         conv["data"] = {**conv["data"], "ops": who}
         service.save(conv)
@@ -478,14 +478,22 @@ def report():
         return sorted(({"key": k, "contacted": v[0], "rescued": v[1], "pct": pct(v[1], v[0])} for k, v in groups.items()),
                       key=lambda x: -x["contacted"])
 
-    states = [c[1] for c in rows]
+    def outcome(c):
+        """One outcome per chat, so the lines add up to the contacted total."""
+        if c[0] in rescued:
+            return "rescued"
+        if c[0] in returned:
+            return "returned to origin"
+        return {"opted_out": "opted out", "human": "handed to ops", "closed": "closed (upset customer)",
+                "resolved": "waiting for the delivery system"}.get(c[1], "waiting for customer")
+
+    states = [outcome(c) for c in rows]
     cost = count.get("bot", 0) * config.MSG_COST_INR + count.get("llm", 0) * config.LLM_CALL_COST_INR
     n = len(rows)
     return {"contacted": n, "rescued": len(rescued), "rescue_rate_pct": pct(len(rescued), n),
-            "outcomes": {"rescued": len(rescued), "returned to origin": len(returned),
-                         "opted out": states.count("opted_out"), "handed to ops": states.count("human"),
-                         "closed (upset customer)": states.count("closed"),
-                         "waiting for customer": states.count("open") + states.count("confirming")},
+            "outcomes": {k: states.count(k) for k in ("rescued", "returned to origin", "opted out", "handed to ops",
+                                                      "closed (upset customer)", "waiting for the delivery system",
+                                                      "waiting for customer")},
             "by_reason": split(lambda c: c[2]), "by_language": split(lambda c: c[3]),
             "by_brand": split(lambda c: (c[4] or {}).get("brand", "?")),
             "messages_per_conversation": round(count.get("bot", 0) / n, 1) if n else 0,

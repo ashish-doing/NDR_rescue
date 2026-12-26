@@ -158,7 +158,7 @@ def test_model_answers_outside_the_fixed_list_are_dropped(monkeypatch):
     _model_says(monkeypatch, "sure, book it")
     assert asyncio.run(llm.simplify("hmm theek")) is None
     _model_says(monkeypatch, "stop")
-    assert asyncio.run(llm.simplify("band kar do")) == "stop"
+    assert asyncio.run(llm.simplify("hmm whatever dude")) is None          # the model can never opt a customer out
     llm.transport = None
 
 

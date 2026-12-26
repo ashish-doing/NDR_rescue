@@ -97,8 +97,8 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         if nlu.wants_person(text):
             to_human(conv, "customer asked for a person")
             return Turn([say("handoff", lang)])
-        if nlu.is_thanks_bye(text) and not nlu.asks_status(text):
-            return Turn([say("thanks", lang)])  # "ok", "bye": not a request, so no ticket for the team
+        if (nlu.is_thanks_bye(text) or nlu.is_yes(text)) and not nlu.asks_status(text):
+            return Turn([say("thanks", lang)])  # "ok", "yes again", "bye": not a request, so no ticket for the team
         if (nlu.asks_status(text) or nlu.is_greeting(text)) and data.get("queued"):
             return Turn([say("pending", lang)])  # the write has not gone through yet: do not say it is booked
         if (nlu.asks_status(text) or nlu.is_greeting(text)) and data.get("booked"):

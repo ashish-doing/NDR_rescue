@@ -1,0 +1,235 @@
+"""Second outside review (commit 59e55f1): queued writes after STOP or a change of mind, over-eager opt-out, and the rest."""
+import asyncio
+
+import pytest
+from dates import en_day
+from test_judge import MONDAY, Fake, _model_says, asking, bot_texts, conv, setup  # noqa: F401
+
+from app import agent, llm, nlu, service
+from app.main import timeline
+
+
+class Spy(Fake):
+    """The judge's fake TMS, also remembering every path it was called on."""
+    def __init__(self, tag):
+        super().__init__(tag)
+        self.paths, self.ok, self.timeline, self.fail_get = [], [], [], False
+
+    async def __call__(self, request):
+        self.paths.append(request.method + " " + request.url.path)
+        if self.fail_get and request.method == "GET":
+            import httpx
+            return httpx.Response(503, json={})
+        response = await super().__call__(request)
+        if request.method == "POST" and response.status_code == 200:
+            self.ok.append(request.url.path)
+        if request.method == "GET" and "timeline" in (response.content.decode() or ""):
+            import httpx
+            return httpx.Response(200, json={"ok": True, "timeline": self.timeline})
+        return response
+
+    def calls(self_, *words):
+        return [p for p in self_.ok if any(w in p for w in words)]       # only the writes the TMS accepted
+
+
+def spy(tag):
+    import httpx
+    from app.security import digest
+    from app.tms import TMSClient
+    fake = Spy(tag)
+    key = f"rr-{tag}"
+    service.clients[digest(key)] = TMSClient("http://tms", key, transport=httpx.MockTransport(fake), sleep=_nosleep, max_tries=2)
+    return fake, key
+
+
+async def _nosleep(_):
+    pass
+
+
+def queued_booking(tag):
+    """A chat whose booking is queued because the TMS is down."""
+    fake, key = spy(tag)
+    fake.down = True
+
+    async def go():
+        c, _ = await service.start(f"AW-{tag}", key)
+        await service.receive(c, f"{en_day()} evening")
+        await service.receive(c, "yes")
+        assert service.load(c)["data"].get("queued")
+        return c
+    return fake, key, asyncio.run(go())
+
+
+# 1
+def test_stop_cancels_a_queued_booking_and_the_customer_hears_nothing_more():
+    fake, key, c = queued_booking("stopq")
+
+    async def go():
+        await service.receive(c, "STOP")
+        fake.down = False
+        await service.tick()
+        await service.tick()
+    asyncio.run(go())
+    assert not fake.calls("reattempt"), fake.paths                     # the booking was never sent
+    assert fake.calls("opt"), fake.paths                               # the opt-out itself was retried and sent
+    assert not any("booked" in t.lower() for t in bot_texts(c))
+    assert service.load(c)["state"] == "opted_out"
+
+
+# 2
+@pytest.mark.parametrize("text", ["no, cancel it", "wrong, make it morning"])
+def test_change_of_mind_cancels_a_queued_booking_and_goes_to_ops(text):
+    fake, key, c = queued_booking("mind" + str(abs(hash(text)) % 1000))
+
+    async def go():
+        await service.receive(c, text)
+        fake.down = False
+        await service.tick()
+    asyncio.run(go())
+    assert not fake.calls("reattempt"), fake.paths
+    now = service.load(c)
+    assert now["state"] == "human" and not now["data"].get("queued")
+    assert not any("booked" in t.lower() for t in bot_texts(c))
+
+
+def test_ops_are_told_when_the_cancelled_write_may_already_be_in_the_tms():
+    fake, key, c = queued_booking("lostreply")
+    fake.timeline = [{"event": "REATTEMPT_SCHEDULED", "detail": "x"}]
+    asyncio.run(service.receive(c, "no, cancel it"))
+    notes = [e["text"] for e in timeline(c) if e["kind"] == "system"]
+    assert any(n.startswith("CHECK:") and "REATTEMPT" not in n and "reattempt" in n for n in notes), notes
+    assert "check it" in service.load(c)["data"]["handoff"]
+
+
+def test_cancelling_when_the_tms_cannot_be_asked_still_flags_ops():
+    fake, key, c = queued_booking("cannotcheck")
+    fake.fail_get = True
+    asyncio.run(service.receive(c, "no, cancel it"))                   # TMS is still down: cannot verify
+    assert any("could not check" in e["text"] for e in timeline(c) if e["kind"] == "system")
+
+
+# 3
+@pytest.mark.parametrize("text", ["don't call me, just deliver tomorrow evening", "leave the parcel with the guard, don't call me",
+                                  "don't disturb me in the morning, come evening"])
+def test_wanting_delivery_is_not_an_opt_out(text):
+    assert not nlu.is_stop(text)
+    c = conv()
+    turn = agent.handle(c, text, MONDAY)
+    assert turn.action is None and c["state"] != "opted_out"
+
+
+def test_dont_disturb_in_the_morning_means_evening():
+    c = conv()
+    agent.handle(c, "don't disturb me in the morning, come evening", MONDAY)
+    assert c["data"]["slot_parts"] == {"slot": "evening"}
+
+
+# 4
+def test_the_model_can_never_opt_a_customer_out(monkeypatch):
+    fake, key = setup("llmstop")
+    _model_says(monkeypatch, "stop")
+
+    async def go():
+        c, _ = await service.start("AW-llmstop", key)
+        await service.receive(c, "hmm whatever dude")
+        return c
+    try:
+        c = asyncio.run(go())
+    finally:
+        llm.transport = None
+    assert service.load(c)["state"] != "opted_out"
+    assert not any("opt" in p for p in fake.__dict__.get("paths", []))
+
+
+# 5
+def test_a_second_yes_after_booking_is_not_a_hand_off():
+    c = conv()
+    agent.handle(c, "kal shaam ko bhej do", MONDAY)
+    assert agent.handle(c, "yes", MONDAY).action
+    for _ in range(2):
+        turn = agent.handle(c, "yes", MONDAY)
+        assert turn.action is None and c["state"] == "resolved"
+
+
+# 6
+def test_second_chat_on_a_queued_shipment_hears_when_it_lands():
+    fake, key, first = queued_booking("second")
+
+    async def go():
+        second, _ = await service.start("AW-second", key)
+        await service.receive(second, f"{en_day()} evening")
+        await service.receive(second, "yes")
+        assert service.load(second)["data"].get("queued")
+        fake.down = False
+        await service.tick()
+        return second
+    second = asyncio.run(go())
+    now = service.load(second)
+    assert now["data"].get("booked") and not now["data"].get("queued")
+    assert any("booked" in t.lower() for t in bot_texts(second))
+    assert fake.calls("reattempt") and len(fake.calls("reattempt")) == 1
+
+
+# 7
+@pytest.mark.parametrize("text", ["ha ha ha", "ok 👎", "ok 😡", "yes 🙄", "haha"])
+def test_a_laugh_or_a_thumbs_down_is_not_a_yes(text):
+    c = asking()
+    assert agent.handle(c, text, MONDAY).action is None, text
+
+
+# 8
+@pytest.mark.parametrize("text", ["dont msg me", "dont send me messages", "no more messages", "remove my number", "stop spamming me",
+                                  "quit messaging", "எனக்கு மெசேஜ் அனுப்ப வேண்டாம்", "don't message me again"])
+def test_missed_opt_out_wordings(text):
+    assert agent.handle(conv(), text, MONDAY).action == ("opt_out", {}), text
+
+
+# 9
+def test_a_slot_that_is_not_ok_is_not_proposed():
+    c = conv()
+    agent.handle(c, "morning is not ok, come evening tomorrow", MONDAY)
+    assert c["data"]["pending"] == ["reattempt", {"date": "2026-12-22", "slot": "evening"}]
+
+
+# 10
+@pytest.mark.parametrize("text", ["ஆமாங்க", "yes sir thank you", "yes, that works for me", "ok thanks"])
+def test_more_ways_to_say_yes(text):
+    assert agent.handle(asking(), text, MONDAY).action, text
+
+
+@pytest.mark.parametrize("text", ["yes, no problem", "why not", "no problem"])
+def test_idioms_keep_the_pending_slot_and_ask_again(text):
+    c = asking()
+    turn = agent.handle(c, text, MONDAY)
+    assert turn.action is None and c["state"] == "confirming" and c["data"]["pending"][0] == "reattempt", text
+
+
+def test_refusals_are_still_refusals():
+    for text in ["no", "no no no", "yes but no", "no thanks", "not now"]:
+        c = asking()
+        assert agent.handle(c, text, MONDAY).action is None and c["state"] != "resolved", text
+
+
+# 11, 12, 13
+def test_ops_text_is_masked_the_eval_message_is_capped_and_outcomes_add_up():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    fake, key = setup("ops11")
+
+    async def go():
+        c, _ = await service.start("AW-ops11", key)
+        return c
+    c = asyncio.run(go())
+    with TestClient(app) as web:
+        auth = ("ops", "test")
+        assert web.post(f"/api/ops/conversations/{c}/takeover", auth=auth).status_code == 200
+        web.post(f"/api/ops/conversations/{c}/messages", json={"text": "call me on 9876543210 or a@b.com"}, auth=auth)
+        stored = " ".join(e["text"] for e in timeline(c) if e["kind"] == "ops")
+        assert "9876543210" not in stored and "a@b.com" not in stored
+        d, _ = asyncio.run(service.start("AW-ops11", key))
+        r = web.post(f"/api/eval/conversations/{d}/messages", json={"text": "x" * 200000})
+        assert r.status_code in (200, 404)
+        assert all(len(e["text"]) <= 1000 for e in timeline(d) if e["kind"] == "customer")
+        rep = web.get("/api/ops/report", auth=auth).json()
+        assert sum(rep["outcomes"].values()) == rep["contacted"], rep["outcomes"]

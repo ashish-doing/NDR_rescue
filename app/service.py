@@ -140,7 +140,7 @@ async def write(conv, name, payload, write_id=None):
                     writes.c.tenant == conv["tenant"], writes.c.ndr_id == conv["data"]["ndr_id"],
                     writes.c.action == name)).mappings().first()
             same = old is not None and dict(old["payload"] or {}) == dict(payload)
-            if old is not None and old["status"] == "rejected":       # the TMS said no before: a new try is allowed
+            if old is not None and old["status"] in ("rejected", "cancelled"):   # not sent before: a new try is allowed
                 write_id = old["id"]
                 with engine.begin() as db:
                     db.execute(update(writes).where(writes.c.id == write_id).values(payload=payload, status="pending"))
@@ -162,6 +162,39 @@ async def write(conv, name, payload, write_id=None):
         db.execute(update(writes).where(writes.c.id == write_id).values(status=status))
     log(conv["id"], "write", f"{name}: {status}")
     return status
+
+
+APPLIED = {"reattempt": "REATTEMPT", "address": "ADDRESS", "prepaid": "PAYMENT", "rto": "RTO"}
+
+
+async def cancel_pending(conv, why, everywhere=False):
+    """Stop queued writes from ever being sent (the opt-out write is not touched). `everywhere` covers every chat of this customer.
+    A write that timed out may already have reached the TMS, so look at the shipment and tell ops if it did."""
+    with engine.begin() as db:
+        ids = [conv["id"]]
+        if everywhere:
+            ids = [r[0] for r in db.execute(select(conversations.c.id).where(
+                conversations.c.tenant == conv["tenant"], conversations.c.phone_hash == conv["phone_hash"]))]
+        rows = db.execute(select(writes.c.id, writes.c.action).where(
+            writes.c.conversation_id.in_(ids), writes.c.status == "pending", writes.c.action != "opt_out")).all()
+        for wid, _ in rows:
+            db.execute(update(writes).where(writes.c.id == wid).values(status="cancelled"))
+    actions = sorted({a for _, a in rows})
+    conv["data"].pop("queued", None)
+    if not actions:
+        return []
+    log(conv["id"], "system", f"Queued {', '.join(actions)} cancelled before it was sent: {why}")
+    try:
+        ship = await client_for(decrypt(conv["key_enc"])).shipment(conv["awb"])
+        seen = [a for a in actions if any(APPLIED.get(a, "?") in e.get("event", "") for e in ship.get("timeline", []))]
+        note = f"the TMS timeline already shows {', '.join(seen)}: check it" if seen else None
+    except (TMSError, TMSUnavailable):
+        note = f"could not check whether the cancelled {', '.join(actions)} had already reached the TMS: check it"
+    if note:
+        log(conv["id"], "system", f"CHECK: {note}")
+        if conv["state"] == "human":
+            conv["data"]["handoff"] = f"{conv['data'].get('handoff', 'customer changed their mind')}; {note}"
+    return actions
 
 
 def say_status(conv, timeline):
@@ -220,14 +253,15 @@ async def receive(conv_id, text):
         pin, well_formed = nlu.pincode(text)
         ok = await pincode_serviceable(tms, pin) if well_formed else True
         before = {**conv, "data": dict(conv["data"])}
+        queued_before = conv["data"].get("queued")
         clock = datetime.now(IST)
         hour = clock.hour + clock.minute / 60
         turn = agent.handle(conv, text, today, pincode_ok=lambda _: ok, hour=hour)
         if conv["data"].get("misses", 0) > before["data"].get("misses", 0) and llm.allowed(text, conv["reason"]):
             log(conv_id, "llm", "fallback call")
             simple = await llm.simplify(text, conv["data"]["names"])
-            if simple and simple.split()[0] in ("yes", "no"):
-                simple = None               # the model never gives a yes or a no: only the customer's own words confirm
+            if simple and (simple.split()[0] in ("yes", "no", "stop") or nlu.is_stop(simple)):
+                simple = None               # the model never gives a yes, a no or an opt-out: only the customer's own words do
             if simple:
                 conv = before
                 turn = agent.handle(conv, simple, today, pincode_ok=lambda _: ok, hour=hour)
@@ -238,6 +272,10 @@ async def receive(conv_id, text):
         if pending and pending[0] not in brands.settings(conv["data"]["brand"])["actions"]:
             agent.to_human(conv, f"{pending[0]} is not allowed for this brand")
             replies = [say("handoff", conv["language"])]
+        if turn.action and turn.action[0] == "opt_out":
+            await cancel_pending(conv, "the customer said STOP", everywhere=True)      # no booking after a STOP
+        elif queued_before and conv["state"] == "human":
+            await cancel_pending(conv, "the customer changed their mind")              # no old slot after a change of mind
         if turn.action:
             name, payload = turn.action
             status = await write(conv, name, payload)
@@ -268,6 +306,28 @@ async def receive(conv_id, text):
         return replies
 
 
+async def settle_other_chats(first, w, status):
+    """A second chat on the same shipment was told "not confirmed yet": tell it how that write ended."""
+    with engine.begin() as db:
+        ids = [r[0] for r in db.execute(select(conversations.c.id).where(
+            conversations.c.tenant == first["tenant"], conversations.c.id != first["id"], conversations.c.state == "resolved"))]
+    for cid in ids:
+        async with locks[cid]:
+            conv = load(cid)
+            if (conv["data"].get("ndr_id") != w["ndr_id"] or not conv["data"].get("queued")
+                    or is_opted_out(conv["tenant"], conv["phone_hash"])):
+                continue
+            conv["data"] = {k: v for k, v in conv["data"].items() if k != "queued"}
+            if status == "done":
+                conv["data"]["booked"] = [w["action"], w["payload"]]
+                reply = say(f"done_{w['action']}", conv["language"], **w["payload"])
+            else:
+                agent.to_human(conv, "the delivery system rejected the request")
+                reply = say("handoff", conv["language"])
+            save(conv)
+            log_bot(cid, reply, conv["data"]["names"])
+
+
 async def tick():
     """Retry unsent writes and send the one reminder. Returns True if work remains."""
     remaining = False
@@ -281,6 +341,10 @@ async def tick():
             if now_status != "pending":
                 continue
             conv = load(w["conversation_id"])
+            if w["action"] != "opt_out" and (conv["state"] == "opted_out" or is_opted_out(conv["tenant"], conv["phone_hash"])):
+                with engine.begin() as db:
+                    db.execute(update(writes).where(writes.c.id == w["id"]).values(status="cancelled"))
+                continue                       # never send a booking for someone who said STOP
             status = await write(conv, w["action"], w["payload"], write_id=w["id"])
             if w["action"] != "opt_out" and status in ("done", "rejected"):
                 conv["data"] = {k: v for k, v in conv["data"].items() if k != "queued"}
@@ -292,6 +356,7 @@ async def tick():
                     reply = say("handoff", conv["language"])
                 save(conv)
                 log_bot(conv["id"], reply, conv["data"]["names"])
+                await settle_other_chats(conv, w, status)
             remaining |= status == "pending"
     for row in waiting:
         async with locks[row["id"]]:

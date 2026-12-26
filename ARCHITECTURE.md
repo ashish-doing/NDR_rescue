@@ -7,7 +7,7 @@
 
 ## 1. Design principles
 
-1. **The model reads, the code decides.** Rules read the customer's message. A state machine decides what to say and what to write. The optional LLM is a second reader: for a short message the rules missed it may name one item from a fixed list (a delivery time, cancel, pay online, change address, a person, stop) and the rules then run on that. It never says yes or no, never sees anything that looks like an address, never talks to a customer and never triggers a write.
+1. **The model reads, the code decides.** Rules read the customer's message. A state machine decides what to say and what to write. The optional LLM is a second reader: for a short message the rules missed it may name one item from a fixed list (a delivery time, cancel, pay online, change address, a person) and the rules then run on that. It can never say yes, no or stop (so it cannot confirm a write or opt anyone out), never sees anything that looks like an address, never talks to a customer and never triggers a write.
 2. **Every customer-facing word is a template.** `app/replies.py` holds all of it, in five language styles (English, Hinglish, Hindi, Tamil, Telugu). Nothing the model produces reaches a customer, so it cannot promise a refund or a discount.
 3. **Nothing is written without a yes.** The agent repeats the decision back and waits. A reply counts as yes only when every word in it is an agreeing word ("haan ji", "ok bhai", "ஆமாம்"); "yes but cancel it", "ok what is the price?" and "ji nahi" are not. When unsure, it asks again. STOP is the only action that does not wait.
 4. **A write happens once.** Each write is recorded first (unique per tenant, NDR and action), then sent with an Idempotency-Key, and retried with the same key.
@@ -77,6 +77,8 @@ sequenceDiagram
 ```
 
 If the TMS stays down for all 5 tries, the ledger row stays `pending`, the customer is told it is noted but not confirmed, and the worker resends it with the same key. Until the TMS accepts, the chat holds the request as `queued`, not `booked`, so "where is my order?" answers "not confirmed yet". The worker takes the same per-chat lock as a customer message, so a write that is still in flight is never sent or announced twice.
+
+If the customer changes their mind while a write is queued ("no, cancel it", "make it morning"), the queued write is cancelled, the chat goes to ops, and the TMS timeline is checked in case a timed-out write had already landed; ops see a CHECK note either way. If the queued write later lands for a second chat on the same shipment, that chat is told too.
 
 A second chat for the same NDR and action does not hand off if the request is the same: it is answered from the earlier write. A different change for the same NDR goes to a person, and a write the TMS rejected may be tried again.
 
@@ -175,7 +177,7 @@ erDiagram
         text ndr_id
         text action "unique with tenant and ndr_id"
         json payload
-        text status "pending, done, rejected"
+        text status "pending, done, rejected, cancelled"
     }
     OPT_OUTS {
         text tenant PK
@@ -192,7 +194,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | Concern | Control | Where |
 | --- | --- | --- |
 | No refund or discount promises | Customers only receive templates. Discount and refund words get a fixed refusal and offer a new slot or a return | `replies.py`, `nlu.wants_discount` |
-| STOP | Checked before everything, in the common phrasings of the five languages ("stop", "please stop", "leave me alone", "do not disturb", "band karo ye sab", ...). Unusual wording can be missed. Calls the TMS opt-out, stores a hashed phone number, and silences that customer in every chat | `agent.py`, `service.py`, `opt_outs` |
+| STOP | Checked before everything, in the common phrasings of the five languages ("stop", "please stop", "leave me alone", "do not disturb", "band karo ye sab", ...). Unusual wording can be missed, and a message that also asks for a delivery is a booking, not an opt-out. A queued (not yet sent) booking is cancelled on STOP, in every chat of that customer, and the worker never sends a write for an opted-out customer. Calls the TMS opt-out, stores a hashed phone number, and silences that customer in every chat | `agent.py`, `service.py`, `opt_outs` |
 | PII in stored messages | Phones, emails and the customer's name are masked before a message is stored | `security.mask` |
 | PII to the LLM | The model is called only for short messages with no run of 3 or more digits, never in address chats and never when the text looks like an address (house, road, near, landmark, ...). Names are masked and every digit is replaced | `llm.allowed`, `security.mask_for_llm` |
 | PII in logs | The worker logs only the exception type. No message text goes to logs | `main.py` |
@@ -211,7 +213,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 
 ## 8. Testing
 
-197 tests, all offline (`python -m pytest`, run in CI on every push).
+232 tests, all offline (`python -m pytest`, run in CI on every push).
 
 | File | Focus |
 | --- | --- |
@@ -220,6 +222,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | `test_stress.py` | About 40 wordings that are not in the samples |
 | `test_api.py` | Full chat, reminder then hand-off, STOP across chats, branding, health |
 | `test_llm.py` | What may leave the server, failures mean "no answer" |
+| `test_rereview.py` | Second review: STOP and change of mind while a write is queued, delivery asks that are not opt-outs, model cannot opt out, repeat yes, second chat on a queued shipment, laughs and 👎, more opt-out and yes wordings, ops text masked, eval message cap, report outcomes add up |
 | `test_judge.py` | Cases from an outside review: refusals are never booked, Tanglish and Tamil yes, soft STOP, rude-but-booking, cancelled slots and days, address shapes, not booked while the TMS is down, no double Done, repeat shipment, model yes ignored, hand-off reasons |
 | `test_flaky_tms.py` | 10 shipments against a TMS with random 500s and lost replies: every one booked exactly once |
 

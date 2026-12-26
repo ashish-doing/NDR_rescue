@@ -32,9 +32,26 @@ def has(text, pattern):
     return re.search(pattern, text, re.I) is not None
 
 
+HARD_STOP = (r"^\W*(stop|unsubscribe|stop it|ruko mat bhejo|(please|pls|plz)\s+stop)\W*$|unsubscribe|no more (messages?|msgs?|texts?|sms)|"
+             r"(remove|delete) (my )?(number|name|contact)|stop\s+(all\s+)?(messages?|msgs?|messaging|texting|sending|bhej)")
+DELIVERY_INTENT = (r"\b(tomorrow|today|tmrw|parso|kal|aaj|day after|monday|tuesday|wednesday|thursday|friday|saturday|deliver\w*|parcel|package|"
+                   r"guard|security|neighbou?rs?|gate|door|aao|aa jao|come|drop|leave the|rakh)\b|कल|आज|परसों|நாளை|இன்று|రేపు")
+
+
 def is_stop(t):
+    """STOP, in the common phrasings. A message that also asks for a delivery ("don't call me, just deliver tomorrow") is not an opt-out."""
+    if not stop_words(t):
+        return False
+    return bool(has(t, HARD_STOP)) or not (slot(t) or has(t, DELIVERY_INTENT))
+
+
+def stop_words(t):
     return has(t.strip(" .!"), r"^(stop|unsubscribe|stop it|ruko mat bhejo|(please|pls|plz)\s+stop)$") or has(
-        t, r"stop\s+(bhej|messag|sending|texting|contacting|calling|this|it\b|now|all|these)|unsubscribe|"
+        t, r"stop\s+(bhej|messag|sending|texting|contacting|calling|this|it\b|now|all|these|spamming|bothering|pinging)|unsubscribe|"
+           r"(do not|don'?t|dont|never)\s+(msg|message|text|sms|whatsapp|contact|call|ping|send\s+(me\s+)?(any\s+)?(msgs?|messages?|texts?))\s*(me)?|"
+           r"^(\W*\w+){0,3}\W*\bstop\W*$|(mat|na)\s+bhej\w*\s+(msg|message|sms)|"
+           r"no more (messages?|msgs?|texts?|sms|calls?)|(remove|delete) (my )?(number|name|contact)|quit\s+(messaging|texting|spamming|calling)|"
+           r"மெசேஜ்.*வேண்டாம்|(மெசேஜ்|செய்தி)\s*அனுப்ப\s*வேண்டாம்|மெசேஜ் அனுப்பாதீர்|మెసేజ్.*వద్దు|"
            r"leave me alone|do\s*n[o']?t\s+disturb|\bdnd\b|disturb\s+(mat|na)\s+kar|(ye|yeh)\s+sab\s+band|band\s+karo\s+(ye|yeh)\s+sab|"
            r"\bbas\s+karo|ab\s+band\s+karo|(parshan|pareshan|tang)\s+(mat|na)\s+kar|தொந்தரவு செய்யாதீர்|ఇబ్బంది పెట్టవద్దు|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
            r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|(do not|don'?t)\s+(message|text|contact|call)\s+me|"
@@ -121,7 +138,8 @@ SLOT_CANCEL = (r"cancel\s+(the\s+|that\s+|this\s+)?(morning|afternoon|evening|to
 UNAVAILABLE = (r"(out of town|out of station|outstation|away|travell?ing|not (here|home|at home|available)|busy|bahar|bahaar|ooru)\s+"
                r"(till|until|upto|up to|tak|se)\s+\w+|\w+\s+tak\s+(bahar|bahaar|out|away|busy|nahi|nhi)")
 
-NEGATED_PHRASE = (r"(don'?t|do not|dont|never)\s+(come|deliver|send|bring|arrive|ship)\w*\s+(it\s+)?(on\s+|in\s+|at\s+)?(the\s+)?"
+NEGATED_PHRASE = (r"(don'?t|do not|dont)\s+(disturb|call|message|msg|text|ring)\s+(me\s+)?(in|on|at|during|before|after)\s+(the\s+)?(morning|afternoon|evening|night)|"
+                  r"(don'?t|do not|dont|never)\s+(come|deliver|send|bring|arrive|ship)\w*\s+(it\s+)?(on\s+|in\s+|at\s+)?(the\s+)?"
                   r"(day after tomorrow|tomorrow|today|morning|afternoon|evening)(\s+(morning|afternoon|evening))?|"
                   r"(don'?t|do not|dont)\s+want\s+(it\s+)?(in|on|at)\s+(the\s+)?(morning|afternoon|evening|tomorrow|today)|"
                   r"\bnot\s+(in\s+)?(the\s+)?(morning|afternoon|evening)\b|"
@@ -132,7 +150,7 @@ NEGATED_PHRASE = (r"(don'?t|do not|dont|never)\s+(come|deliver|send|bring|arrive
 
 _D = (r"(?:day after tomorrow|tomorrow|today|tmrw|kal|aaj|parso|morning|afternoon|evening|subah|shaam|sham|dopahar|"
       r"monday|tuesday|wednesday|thursday|friday|saturday|\d{1,2}(?:st|nd|rd|th))")
-_NEG_AFTER = (r"(?:i\s+am\s+|i'?m\s+|main\s+)?(?:not\s+(?:possible|available|free|ok|okay|convenient|home|at\s+home|here)|cannot|can'?t|won'?t|"
+_NEG_AFTER = (r"(?:i\s+am\s+|i'?m\s+|main\s+|is\s+|will\s+be\s+|would\s+be\s+)?(?:not\s+(?:possible|available|free|ok|okay|good|fine|suitable|convenient|home|at\s+home|here)|(?:does|will|would)\s*n'?o?t\s+work|cannot|can'?t|won'?t|"
               r"nahi\s+(?:chalega|hoga|ho\s+payega|ho\s+paayega|aa\s+sakta|ho\s+sakta|milunga|rahunga)|nhi\s+(?:chalega|hoga)|mushkil|bahar|out\s+of\s+station|busy)")
 NEGATED_PHRASE += (r"|\b" + _D + r"(?:\s+" + _D + r"){0,2}\s+" + _NEG_AFTER +
                    r"|(?:not\s+(?:at\s+)?(?:home|here|available|free)|out\s+of\s+station|busy|bahar\s+(?:hu|hoon|hun|hai)?|can'?t\s+(?:do|make\s+it))\s+"
@@ -233,8 +251,12 @@ NO_WORDS = r"(?:no|nope|nah+|nahi|nahin|nhi|nhin|not|don'?t|dont|never|cancel|ma
            r"नहीं|मत|गलत|இல்லை|வேண்டாம்|வேணாம்|இல்ல|కాదు|వద్దు|లేదు|తప్పు)"
 
 
+NOT_A_NO = r"\bno (problem|worries|issue|prob)\b|\bwhy not\b|\b(problem|dikkat) nahi\b|\bnot a problem\b|\bkoi (problem|dikkat) nahi\b"
+
+
 def is_no(t):
     """Any refusal anywhere in the message. Wider than yes on purpose: when unsure, do not book."""
+    t = re.sub(NOT_A_NO, " ", t, flags=re.I)             # "no problem", "why not": not a refusal (and not a yes either)
     if has(t, NEGATED) or has(t, r"(?<![\w])" + NO_WORDS + r"(?![\w])") or has(
             t, r"rehne\s+d[eo]|chho?d(o|\s+do)\b|leave it|forget it|\bskip\b|let it be|zaroorat nahi|^\W*(n|na)\W*$|^\W*na\s|(sahi|theek|thik)\s+nahi|सही नहीं|ठीक नहीं|சரியில்லை|సరికాదు|సరిగా లేదు|\bna\b\s*$"):
         return True
@@ -247,7 +269,7 @@ YES_WORDS = {"yes", "yeah", "yep", "yup", "yea", "ya", "y", "yaa", "sure", "ok",
              "bhai", "bhaiya", "sir", "madam", "mam", "maam", "bro", "hai", "he", "that", "thats", "that's", "is", "fine", "perfect", "great",
              "good", "alright", "absolutely", "definitely", "of", "course", "sounds", "works", "its", "it's", "bhi", "ye", "yeh", "yehi",
              "wahi", "same", "dijiye", "kijiye", "please", "sab", "aamam", "aama", "aam", "ama", "seri", "sari", "seringa", "saringa", "ok", "okk",
-             "ohh", "avunu", "sare", "alage", "i", "agree", "agreed", "ofcourse", "okie", "yas", "thing",
+             "ohh", "avunu", "sare", "alage", "thank", "thanks", "thankyou", "for", "me", "works", "ஆமாங்க", "ஆமாம்ங்க", "i", "agree", "agreed", "ofcourse", "okie", "yas", "thing",
              "हाँ", "हां", "हा", "जी", "ठीक", "है", "सही", "बिल्कुल", "बिलकुल", "कर", "दो", "करो", "ओके", "चलेगा", "भैया", "भाई",
              "ஆம்", "ஆமாம்", "சரி", "சரிங்க", "ஓகே", "ஆமா", "சரியா",
              "అవును", "ఔను", "సరే", "అలాగే", "ఓకే", "సరి"}
@@ -256,15 +278,16 @@ YES_WORDS.discard("சரியா")                   # "சரியா?" is a
 
 def is_yes(t):
     """Yes only when EVERY word is an agreeing word. "yes but cancel it", "ok what is the price" and "ji, aap kaun?" are not yes."""
-    if "?" in t or "？" in t or is_no(t):
-        return False
+    if "?" in t or "？" in t or is_no(t) or re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", re.sub(r"[👍👌✅🙏]", "", t)):
+        return False                 # a question, a refusal, or an emoji that is not a yes (👎 😡 🙄 😂)
     words = re.sub(r"[^\w\u0900-\u0DFF'’]+", " ", re.sub(r"[👍👌✅🙏]", " yes ", t.lower())).split()
-    if not words or len(words) > 6:
-        return False
+    if not words or len(words) > 6 or (len(words) > 1 and set(words) <= {"ha", "haha", "hehe", "lol"}):
+        return False                 # "ha ha ha" is a laugh, not a yes
     if not all(w in YES_WORDS or re.fullmatch(r"y+e+s+|o+k+a*y*|ha+n+|ha+|ye+a*h*|ya+", w) for w in words):
         return False
     return not all(w in ("it", "is", "that", "that's", "thats", "its", "it's", "of", "you", "he", "hai", "please", "pls", "plz",
-                         "sir", "madam", "mam", "maam", "bhai", "bhaiya", "bro", "bhi", "sab", "kar", "jee", "i", "thing", "same", "of") for w in words)
+                         "sir", "madam", "mam", "maam", "bhai", "bhaiya", "bro", "bhi", "sab", "kar", "jee", "i", "thing", "same", "of", "thank", "thanks",
+                         "thankyou", "for", "me", "works") for w in words)
 
 
 def pincode(t):
