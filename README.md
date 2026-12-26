@@ -49,20 +49,36 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/01-chat-booking.png" alt="Booking a new slot"><br><sub><b>1.</b> Rescuing a failed delivery in Hinglish: slot, read-back, one confirmed write</sub></td>
-    <td width="50%"><img src="docs/img/02-chat-hindi-status.png" alt="Hindi script with live status"><br><sub><b>2.</b> Replies in the customer's own script, with live order status</sub></td>
+    <td width="50%" align="center"><img src="docs/img/01-chat-booking.png" width="300" alt="Hinglish chat seen in the ops console on a phone"></td>
+    <td width="50%" align="center"><img src="docs/img/02-chat-hindi-status.png" width="300" alt="Hindi customer chat on a phone"></td>
   </tr>
   <tr>
-    <td><img src="docs/img/03-chat-safety.png" alt="Safety"><br><sub><b>3.</b> No refund or discount promises: the agent only uses approved templates</sub></td>
-    <td><img src="docs/img/04-chat-address.png" alt="Address fix"><br><sub><b>4.</b> Address fix with a pincode check before anything is written</sub></td>
+    <td><em>A Hinglish rescue as the ops desk sees it: the customer asks for a morning slot, the date is read back, and they reply “haan”</em></td>
+    <td><em>A Hindi chat handed to the team: the customer is told when to expect a reply, with quick replies, Track, Speak and Call below</em></td>
   </tr>
   <tr>
-    <td><img src="docs/img/05-console.png" alt="Ops console"><br><sub><b>5.</b> Ops console: every chat, filters, and a one-click takeover</sub></td>
-    <td><img src="docs/img/06-report.png" alt="Report"><br><sub><b>6.</b> Report: rescue rate by reason, language and brand, with cost per rescue</sub></td>
+    <td align="center"><img src="docs/img/03-chat-safety.png" alt="Discount request refused in the customer chat"></td>
+    <td align="center"><img src="docs/img/04-chat-address.png" alt="Address fix in the ops console"></td>
   </tr>
   <tr>
-    <td><img src="docs/img/07-call-mode.png" alt="Call mode"><br><sub><b>7.</b> Hands-free call mode for customers who find typing hard</sub></td>
-    <td><img src="docs/img/08-landing.png" alt="Landing page"><br><sub><b>8.</b> Landing page</sub></td>
+    <td><em>A discount request gets a fixed refusal, and a later Tamil message is answered in Tamil with the team’s reply time</em></td>
+    <td><em>Address fix: a five-digit pincode is rejected, then the corrected address is read back and confirmed</em></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/05-console.png" alt="Ops console after taking over a chat"></td>
+    <td align="center"><img src="docs/img/06-report.png" alt="Report page"></td>
+  </tr>
+  <tr>
+    <td><em>Ops console: an agent takes over a chat where the customer had switched to online payment</em></td>
+    <td><em>Report: where chats ended, rescue rate by reason, language and brand, and estimated cost per rescue</em></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/07-call-mode.png" alt="Full-screen call mode"></td>
+    <td align="center"><img src="docs/img/08-landing.png" alt="Landing page"></td>
+  </tr>
+  <tr>
+    <td><em>Hands-free call mode: the agent speaks each message, with Mute and End call</em></td>
+    <td><em>Landing page: the problem, a sample chat and the way into the ops console</em></td>
   </tr>
 </table>
 
