@@ -10,7 +10,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-232_passing-0f766e?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-260_passing-0f766e?style=for-the-badge)
 ![CI](https://img.shields.io/github/actions/workflow/status/ashish-doing/NDR_rescue/ci.yml?style=for-the-badge&label=CI)
 
 <br>
@@ -227,7 +227,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ## Tests
 
 ```bash
-python -m pytest                                   # 232 tests, offline
+python -m pytest                                   # 260 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md (131 sentences)
 python scripts/try.py                              # type your own sentences, no network needed
@@ -255,7 +255,7 @@ NDR_rescue/
 │   ├── brands.py        per-brand settings (reads brands.json)
 │   ├── db.py  security.py  config.py
 │   └── static/          chat, console, report, login, landing (HTML) and ui.css
-├── tests/               232 tests, plus a fake TMS that fails on purpose
+├── tests/               260 tests, plus a fake TMS that fails on purpose
 ├── scripts/             eval.py, live_check.py, phrase_report.py, try.py, probe.py
 ├── docs/
 │   ├── discovery.md     the M1 note
@@ -271,7 +271,7 @@ NDR_rescue/
 ## Known limits
 
 - A yes must be made only of agreeing words, so "ok thanks" or "yes, but evening" is asked again instead of booked. That costs a message now and then and avoids wrong writes.
-- STOP is matched on common phrasings in five languages ("stop", "don't message me", "no more messages", "remove my number", "band karo ye sab", ...). Unusual wording can be missed. A message that also asks for a delivery ("don't call me, just deliver tomorrow evening") is read as a booking, not an opt-out. After a STOP, any queued booking is cancelled and never sent.
+- An opt-out is a bare STOP or a clear "no more messages" request and nothing else in the message ("stop", "don't message me", "no more messages", "remove my number", "do not call me ever again", "band karo ye sab", ...). Anything that also mentions a call, a number, a time, an address or a delivery ("stop sending it in the morning", "don't call, I'm in a meeting", "my bus stop") is not an opt-out and the agent asks instead. Unusual wording can be missed. After a STOP, any queued booking for that customer or shipment is cancelled and never sent.
 - The model can only name a delivery time, cancel, pay online, change address or a person. It cannot say yes, no or stop, so it can never confirm a write or opt a customer out.
 - Keep the Twilio variables unset on the public app: the shared test login could otherwise place calls.
 - Understanding is rule based. Unusual wording is missed; after 3 misses the chat goes to the desk. The 300 samples score 300/300, but I wrote the rules while reading them, so treat that number as a floor on effort, not a measure of accuracy.

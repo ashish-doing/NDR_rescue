@@ -192,7 +192,7 @@ def test_a_slot_that_is_not_ok_is_not_proposed():
 
 
 # 10
-@pytest.mark.parametrize("text", ["ஆமாங்க", "yes sir thank you", "yes, that works for me", "ok thanks"])
+@pytest.mark.parametrize("text", ["ஆமாங்க", "yes sir thank you", "yes, that works for me", "yes thanks", "haan ji thanks"])
 def test_more_ways_to_say_yes(text):
     assert agent.handle(asking(), text, MONDAY).action, text
 
@@ -233,3 +233,71 @@ def test_ops_text_is_masked_the_eval_message_is_capped_and_outcomes_add_up():
         assert all(len(e["text"]) <= 1000 for e in timeline(d) if e["kind"] == "customer")
         rep = web.get("/api/ops/report", auth=auth).json()
         assert sum(rep["outcomes"].values()) == rep["contacted"], rep["outcomes"]
+
+
+# ---- final review of f34179e ----
+NOT_OPT_OUTS = ["please stop sending it in the morning, send evening", "stop sending the parcel to my old address",
+                "stop calling this number, call my wife", "don't call, I'm in a meeting", "don't message, call me instead",
+                "do not contact me on this number, contact 9876543210", "don't call the landline", "dont text me, just send it",
+                "my bus stop", "please stop the delivery"]
+
+
+@pytest.mark.parametrize("text", NOT_OPT_OUTS)
+def test_these_are_not_opt_outs(text):
+    assert not nlu.is_stop(text), text
+    c = conv()
+    turn = agent.handle(c, text, MONDAY)
+    assert turn.action is None and c["state"] != "opted_out", text
+
+
+def test_stop_sending_it_in_the_morning_books_the_evening():
+    c = conv()
+    agent.handle(c, "please stop sending it in the morning, send evening", MONDAY)
+    assert c["data"]["slot_parts"] == {"slot": "evening"}
+
+
+@pytest.mark.parametrize("text", ["STOP", "stop", "Please stop.", "STOP delivery messages", "do not call me ever again", "no more messages",
+                                  "dont text me", "remove my number", "stop messaging me", "I want it do not message me"])
+def test_clear_opt_outs_still_opt_out(text):
+    assert agent.handle(conv(), text, MONDAY).action == ("opt_out", {}), text
+
+
+@pytest.mark.parametrize("text", ["ok thanks", "ok thank you", "fine thanks", "thanks"])
+def test_polite_thanks_at_the_confirm_question_is_asked_again(text):
+    c = asking()
+    turn = agent.handle(c, text, MONDAY)
+    assert turn.action is None and c["state"] == "confirming" and c["data"]["pending"][0] == "reattempt", text
+
+
+def test_cancel_it_in_a_second_chat_stops_the_queued_booking():
+    fake, key, first = queued_booking("secondcancel")
+
+    async def go():
+        second, _ = await service.start("AW-secondcancel", key)
+        await service.receive(second, "cancel it")
+        fake.down = False
+        await service.tick()
+        await service.tick()
+        return second
+    second = asyncio.run(go())
+    assert not fake.calls("reattempt"), fake.ok                      # the booking from chat one was never sent
+    assert service.load(second)["state"] == "human"
+
+
+def test_when_the_first_chat_cancels_the_second_queued_chat_is_told():
+    fake, key, first = queued_booking("firstcancels")
+
+    async def go():
+        second, _ = await service.start("AW-firstcancels", key)
+        await service.receive(second, f"{en_day()} evening")
+        await service.receive(second, "yes")
+        assert service.load(second)["data"].get("queued")
+        await service.receive(first, "no, cancel it")
+        fake.down = False
+        await service.tick()
+        return second
+    second = asyncio.run(go())
+    now = service.load(second)
+    assert not now["data"].get("queued") and now["state"] == "human", now["state"]
+    assert not fake.calls("reattempt")
+    assert any("team" in t.lower() or "contact" in t.lower() for t in bot_texts(second))

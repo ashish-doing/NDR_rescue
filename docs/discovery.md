@@ -35,7 +35,7 @@
 - The samples hid most of this because I wrote rules while reading them.
 
 ## Scope
-**In:** chat in four languages, new slot, address fix, prepaid, return to origin, confirm before every write, one reminder then the desk, STOP, console with take-over and a report page, per-brand settings.
+**In:** chat in five languages (English, Hinglish, Hindi, Tamil, Telugu), new slot, address fix, prepaid, return to origin, confirm before every write, one reminder then the desk, STOP, console with take-over and a report page, per-brand settings.
 **Out, on purpose:** real WhatsApp (needs a provider and template approval; the channel is one small swap), real phone calls (a Twilio hook exists, untested on a phone), any discount or refund, changing order contents.
 
 ## Risks

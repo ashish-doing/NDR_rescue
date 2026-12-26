@@ -4,7 +4,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import and_, or_, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app import agent, brands, config, llm, nlu
@@ -176,7 +176,9 @@ async def cancel_pending(conv, why, everywhere=False):
             ids = [r[0] for r in db.execute(select(conversations.c.id).where(
                 conversations.c.tenant == conv["tenant"], conversations.c.phone_hash == conv["phone_hash"]))]
         rows = db.execute(select(writes.c.id, writes.c.action).where(
-            writes.c.conversation_id.in_(ids), writes.c.status == "pending", writes.c.action != "opt_out")).all()
+            or_(writes.c.conversation_id.in_(ids),                       # this customer's chats ...
+                and_(writes.c.tenant == conv["tenant"], writes.c.ndr_id == conv["data"].get("ndr_id"))),   # ... and the shipment itself
+            writes.c.status == "pending", writes.c.action != "opt_out")).all()
         for wid, _ in rows:
             db.execute(update(writes).where(writes.c.id == wid).values(status="cancelled"))
     actions = sorted({a for _, a in rows})
@@ -195,6 +197,13 @@ async def cancel_pending(conv, why, everywhere=False):
         if conv["state"] == "human":
             conv["data"]["handoff"] = f"{conv['data'].get('handoff', 'customer changed their mind')}; {note}"
     return actions
+
+
+def shipment_has_queued(conv):
+    with engine.begin() as db:
+        return db.execute(select(writes.c.id).where(
+            writes.c.tenant == conv["tenant"], writes.c.ndr_id == conv["data"].get("ndr_id"),
+            writes.c.status == "pending", writes.c.action != "opt_out")).first() is not None
 
 
 def say_status(conv, timeline):
@@ -253,7 +262,7 @@ async def receive(conv_id, text):
         pin, well_formed = nlu.pincode(text)
         ok = await pincode_serviceable(tms, pin) if well_formed else True
         before = {**conv, "data": dict(conv["data"])}
-        queued_before = conv["data"].get("queued")
+        queued_before = conv["data"].get("queued") or shipment_has_queued(conv)      # a write for this shipment, from any chat
         clock = datetime.now(IST)
         hour = clock.hour + clock.minute / 60
         turn = agent.handle(conv, text, today, pincode_ok=lambda _: ok, hour=hour)
@@ -274,7 +283,12 @@ async def receive(conv_id, text):
             replies = [say("handoff", conv["language"])]
         if turn.action and turn.action[0] == "opt_out":
             await cancel_pending(conv, "the customer said STOP", everywhere=True)      # no booking after a STOP
-        elif queued_before and conv["state"] == "human":
+        elif queued_before and (conv["state"] == "human" or (turn.action or [None])[0] == "rto" or nlu.wants_rto(text)
+                                or (nlu.is_no(text) and not nlu.is_thanks_bye(text))):
+            if conv["state"] != "human" and (turn.action or [None])[0] != "rto":      # "cancel it", even from another chat of the shipment
+                agent.to_human(conv, "customer cancelled while a booking was queued")
+                replies = [say("handoff", conv["language"])]
+                turn.action = None
             await cancel_pending(conv, "the customer changed their mind")              # no old slot after a change of mind
         if turn.action:
             name, payload = turn.action
@@ -306,26 +320,40 @@ async def receive(conv_id, text):
         return replies
 
 
-async def settle_other_chats(first, w, status):
-    """A second chat on the same shipment was told "not confirmed yet": tell it how that write ended."""
+async def reconcile(remaining):
+    """Chats that were told "not confirmed yet" learn how their write ended, whichever chat it was sent from."""
     with engine.begin() as db:
-        ids = [r[0] for r in db.execute(select(conversations.c.id).where(
-            conversations.c.tenant == first["tenant"], conversations.c.id != first["id"], conversations.c.state == "resolved"))]
+        ids = [r[0] for r in db.execute(select(conversations.c.id).where(conversations.c.state == "resolved"))]
     for cid in ids:
         async with locks[cid]:
             conv = load(cid)
-            if (conv["data"].get("ndr_id") != w["ndr_id"] or not conv["data"].get("queued")
-                    or is_opted_out(conv["tenant"], conv["phone_hash"])):
+            queued = conv["data"].get("queued")
+            if conv["state"] != "resolved" or not queued:
+                continue
+            with engine.begin() as db:
+                row = db.execute(select(writes.c.status).where(
+                    writes.c.tenant == conv["tenant"], writes.c.ndr_id == conv["data"].get("ndr_id"),
+                    writes.c.action == queued[0])).first()
+            status = row[0] if row else "cancelled"
+            if status == "pending":
+                remaining = True
                 continue
             conv["data"] = {k: v for k, v in conv["data"].items() if k != "queued"}
-            if status == "done":
-                conv["data"]["booked"] = [w["action"], w["payload"]]
-                reply = say(f"done_{w['action']}", conv["language"], **w["payload"])
+            silent = is_opted_out(conv["tenant"], conv["phone_hash"])
+            if silent:
+                conv["state"] = "opted_out"
+                reply = None
+            elif status == "done":
+                conv["data"]["booked"] = list(queued)
+                reply = say(f"done_{queued[0]}", conv["language"], **queued[1])
             else:
-                agent.to_human(conv, "the delivery system rejected the request")
+                agent.to_human(conv, "the booking was cancelled or rejected before it was sent" if status == "cancelled"
+                               else "the delivery system rejected the request")
                 reply = say("handoff", conv["language"])
             save(conv)
-            log_bot(cid, reply, conv["data"]["names"])
+            if reply:
+                log_bot(cid, reply, conv["data"]["names"])
+    return remaining
 
 
 async def tick():
@@ -356,8 +384,8 @@ async def tick():
                     reply = say("handoff", conv["language"])
                 save(conv)
                 log_bot(conv["id"], reply, conv["data"]["names"])
-                await settle_other_chats(conv, w, status)
             remaining |= status == "pending"
+    remaining = await reconcile(remaining)
     for row in waiting:
         async with locks[row["id"]]:
             conv = load(row["id"])

@@ -32,31 +32,43 @@ def has(text, pattern):
     return re.search(pattern, text, re.I) is not None
 
 
-HARD_STOP = (r"^\W*(stop|unsubscribe|stop it|ruko mat bhejo|(please|pls|plz)\s+stop)\W*$|unsubscribe|no more (messages?|msgs?|texts?|sms)|"
-             r"(remove|delete) (my )?(number|name|contact)|stop\s+(all\s+)?(messages?|msgs?|messaging|texting|sending|bhej)")
+_PRE = r"(?:(?:ok|okay|please|pls|plz|i said|just|hey|hello|sir|now|bhai)\s+)*"
+_POST = r"(?:\s+(?:please|pls|plz|now|sir|bhai|already|thanks|again|ever again|forever|anymore|any more))*"
+_MSGS = r"(?:messages?|msgs?|texts?|sms|whatsapp(?: messages?)?|delivery messages?|these messages?|all messages?)"
+STOP_WHOLE = re.compile(
+    r"^" + _PRE + r"(?:"
+    r"(?:stop|unsubscribe)(?:\s+(?:it|this|now|all|me|messaging(?: me)?|texting(?: me)?|sending(?: me)?(?: " + _MSGS + r")?|" + _MSGS + r"|"
+    r"spamming(?: me)?|bothering(?: me)?|calling(?: me)?))*|"
+    r"(?:do not|don'?t|dont|never)\s+(?:msg|message|text|sms|whatsapp|send me(?: any)? " + _MSGS + r")(?: me)?|"
+    r"(?:do not|don'?t|dont|never)\s+(?:contact|call|ping|disturb|bother|spam)(?: me)?(?:\s+(?:again|anymore|any more|ever again|ever|forever))+|"
+    r"(?:do not|don'?t|dont)\s+disturb(?: me)?|"
+    r"no more (?:" + _MSGS + r"|calls?)|(?:remove|delete) (?:my )?(?:number|name|contact)|leave me alone|dnd|"
+    r"quit (?:messaging|texting|spamming|calling)(?: me)?"
+    r")" + _POST + r"$", re.I)
+# Other languages: specific phrases that are only ever about messages. Calls, numbers, times and addresses are not here on purpose.
+STOP_OTHER = (r"ruko mat bhejo|\bstop\s+(bhej|msg|message)\w*|disturb\s+(mat|na)\s+kar|(ye|yeh)\s+sab\s+band|band\s+karo\s+(ye|yeh)\s+sab|\bbas\s+karo|ab\s+band\s+karo|"
+              r"(parshan|pareshan|tang)\s+(mat|na)\s+kar|தொந்தரவு செய்யாதீர்|ఇబ్బంది పెట్టవద్దు|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
+              r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|\bstop\s+kar|(msg|message|sms)\w*\s+(nahi|nahin)\s+(chahiye|chaiye)|"
+              r"(msg|message|sms)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|(mat|na)\s+bhej\w*\s+(msg|message|sms)|मैसेज मत|संदेश मत|मैसेज बंद|"
+              r"செய்தி அனுப்பாதீர்|(மெசேஜ்|செய்தி)\s*அனுப்ப\s*வேண்டாம்|மெசேஜ்.*வேண்டாம்|మెసేజ్.*వద్దు|పంపవద్దు|పంపకండి|ఆపండి")
 DELIVERY_INTENT = (r"\b(tomorrow|today|tmrw|parso|kal|aaj|day after|monday|tuesday|wednesday|thursday|friday|saturday|deliver\w*|parcel|package|"
                    r"guard|security|neighbou?rs?|gate|door|aao|aa jao|come|drop|leave the|rakh)\b|कल|आज|परसों|நாளை|இன்று|రేపు")
 
 
 def is_stop(t):
-    """STOP, in the common phrasings. A message that also asks for a delivery ("don't call me, just deliver tomorrow") is not an opt-out."""
-    if not stop_words(t):
-        return False
-    return bool(has(t, HARD_STOP)) or not (slot(t) or has(t, DELIVERY_INTENT))
-
-
-def stop_words(t):
-    return has(t.strip(" .!"), r"^(stop|unsubscribe|stop it|ruko mat bhejo|(please|pls|plz)\s+stop)$") or has(
-        t, r"stop\s+(bhej|messag|sending|texting|contacting|calling|this|it\b|now|all|these|spamming|bothering|pinging)|unsubscribe|"
-           r"(do not|don'?t|dont|never)\s+(msg|message|text|sms|whatsapp|contact|call|ping|send\s+(me\s+)?(any\s+)?(msgs?|messages?|texts?))\s*(me)?|"
-           r"^(\W*\w+){0,3}\W*\bstop\W*$|(mat|na)\s+bhej\w*\s+(msg|message|sms)|"
-           r"no more (messages?|msgs?|texts?|sms|calls?)|(remove|delete) (my )?(number|name|contact)|quit\s+(messaging|texting|spamming|calling)|"
-           r"மெசேஜ்.*வேண்டாம்|(மெசேஜ்|செய்தி)\s*அனுப்ப\s*வேண்டாம்|மெசேஜ் அனுப்பாதீர்|మెసేజ్.*వద్దు|"
-           r"leave me alone|do\s*n[o']?t\s+disturb|\bdnd\b|disturb\s+(mat|na)\s+kar|(ye|yeh)\s+sab\s+band|band\s+karo\s+(ye|yeh)\s+sab|"
-           r"\bbas\s+karo|ab\s+band\s+karo|(parshan|pareshan|tang)\s+(mat|na)\s+kar|தொந்தரவு செய்யாதீர்|ఇబ్బంది పెట్టవద్దు|(msg|message|sms)\s+(mat|na)\s+(bhej|kar)|"
-           r"(msg|message)\w*\s+(karna\s+|bhejna\s+)?band\s+kar|(do not|don'?t)\s+(message|text|contact|call)\s+me|"
-           r"\bstop\s+kar|(msg|message|sms|call)\w*\s+(nahi|nahin)\s+(chahiye|chaiye)|(msg|message|sms|call)\w*\s+(mat|na)\s+(karo|kijiye|bhejo)|"
-           r"मैसेज मत|संदेश मत|मैसेज बंद|செய்தி அனுப்பாதீர்|పంపవద్దు|పంపకండి|ఆపండి")
+    """An opt-out is a bare STOP or a clear "no more messages" request, and nothing else in the message.
+    "stop sending it in the morning", "stop calling this number, call my wife" and "my bus stop" are not opt-outs."""
+    plain = re.sub(r"[^\w\u0900-\u0DFF'’ ]+", " ", t.lower())
+    plain = " ".join(plain.split())
+    if STOP_WHOLE.match(plain):
+        return True
+    m = re.search(r"(?:do not|don'?t|dont|never)\s+(?:msg|message|text|sms|whatsapp)\s+me\b", plain)
+    if m:                                    # "I want it do not message me": a clear request, with nothing else asked
+        rest = (plain[:m.start()] + " " + plain[m.end():]).split()
+        if (len(rest) <= 4 and not set(rest) & {"send", "call", "instead", "just", "but", "deliver", "address", "number", "contact", "bring", "come", "morning", "evening", "afternoon"}
+                and not re.search(r"\d", plain) and not slot(t) and not has(t, DELIVERY_INTENT)):
+            return True
+    return bool(has(t, STOP_OTHER)) and not (slot(t) or has(t, DELIVERY_INTENT))
 
 
 def is_strong_abuse(t):
@@ -138,7 +150,8 @@ SLOT_CANCEL = (r"cancel\s+(the\s+|that\s+|this\s+)?(morning|afternoon|evening|to
 UNAVAILABLE = (r"(out of town|out of station|outstation|away|travell?ing|not (here|home|at home|available)|busy|bahar|bahaar|ooru)\s+"
                r"(till|until|upto|up to|tak|se)\s+\w+|\w+\s+tak\s+(bahar|bahaar|out|away|busy|nahi|nhi)")
 
-NEGATED_PHRASE = (r"(don'?t|do not|dont)\s+(disturb|call|message|msg|text|ring)\s+(me\s+)?(in|on|at|during|before|after)\s+(the\s+)?(morning|afternoon|evening|night)|"
+NEGATED_PHRASE = (r"stop\s+(sending|bringing|delivering|coming)\s+(it\s+)?(in|on|at)\s+(the\s+)?(morning|afternoon|evening|night)|"
+                  r"(don'?t|do not|dont)\s+(disturb|call|message|msg|text|ring)\s+(me\s+)?(in|on|at|during|before|after)\s+(the\s+)?(morning|afternoon|evening|night)|"
                   r"(don'?t|do not|dont|never)\s+(come|deliver|send|bring|arrive|ship)\w*\s+(it\s+)?(on\s+|in\s+|at\s+)?(the\s+)?"
                   r"(day after tomorrow|tomorrow|today|morning|afternoon|evening)(\s+(morning|afternoon|evening))?|"
                   r"(don'?t|do not|dont)\s+want\s+(it\s+)?(in|on|at)\s+(the\s+)?(morning|afternoon|evening|tomorrow|today)|"
@@ -273,6 +286,8 @@ YES_WORDS = {"yes", "yeah", "yep", "yup", "yea", "ya", "y", "yaa", "sure", "ok",
              "हाँ", "हां", "हा", "जी", "ठीक", "है", "सही", "बिल्कुल", "बिलकुल", "कर", "दो", "करो", "ओके", "चलेगा", "भैया", "भाई",
              "ஆம்", "ஆமாம்", "சரி", "சரிங்க", "ஓகே", "ஆமா", "சரியா",
              "అవును", "ఔను", "సరే", "అలాగే", "ఓకే", "సరి"}
+WEAK_YES = {"ok", "okay", "oky", "k", "kk", "okk", "okie", "fine", "alright", "good", "great", "perfect", "hmm", "ohh", "sir", "madam",
+            "mam", "maam", "bhai", "bhaiya", "bro", "please", "pls", "plz", "i", "it", "that", "is", "thats", "that's", "its", "it's"}
 YES_WORDS.discard("சரியா")                   # "சரியா?" is a question, not an answer
 
 
@@ -283,6 +298,8 @@ def is_yes(t):
     words = re.sub(r"[^\w\u0900-\u0DFF'’]+", " ", re.sub(r"[👍👌✅🙏]", " yes ", t.lower())).split()
     if not words or len(words) > 6 or (len(words) > 1 and set(words) <= {"ha", "haha", "hehe", "lol"}):
         return False                 # "ha ha ha" is a laugh, not a yes
+    if any(w in ("thank", "thanks", "thankyou") for w in words) and all(w in WEAK_YES or w in ("thank", "thanks", "thankyou", "you") for w in words):
+        return False                 # "ok thanks", "fine thanks": polite, not a clear yes. "yes thanks" is.
     if not all(w in YES_WORDS or re.fullmatch(r"y+e+s+|o+k+a*y*|ha+n+|ha+|ye+a*h*|ya+", w) for w in words):
         return False
     return not all(w in ("it", "is", "that", "that's", "thats", "its", "it's", "of", "you", "he", "hai", "please", "pls", "plz",

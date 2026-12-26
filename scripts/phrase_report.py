@@ -113,7 +113,10 @@ CASES = [
  ("STOP", NR, ["message mat bhejo"], ("stop",)),
  ("STOP", NR, ["msg bhejna band karo"], ("stop",)),
  ("STOP", NR, ["mujhe messages nahi chahiye"], ("stop",)),
- ("STOP", NR, ["pls don't call me"], ("stop",)),
+ ("STOP", NR, ["pls don't call me"], ask("ask_day")),         # about calls, not messages: ask, never opt out
+ ("STOP", NR, ["do not call me ever again"], ("stop",)),
+ ("STOP", NR, ["stop sending the parcel to my old address"], ask("ask_address")),
+ ("STOP", NR, ["don't call, I'm in a meeting"], ask("ask_day")),
  ("STOP", NR, ["unsubscribe"], ("stop",)),
  # ---- abuse and off topic ----
  ("Abuse", NR, ["tum log bekaar ho, dimaag mat khao"], ("goodbye",)),
