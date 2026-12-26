@@ -223,7 +223,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | `test_judge.py` | Cases from an outside review: refusals are never booked, Tanglish and Tamil yes, soft STOP, rude-but-booking, cancelled slots and days, address shapes, not booked while the TMS is down, no double Done, repeat shipment, model yes ignored, hand-off reasons |
 | `test_flaky_tms.py` | 10 shipments against a TMS with random 500s and lost replies: every one booked exactly once |
 
-Other checks: `scripts/eval.py` scores the 300 sample conversations, `scripts/phrase_report.py` writes `docs/phrases.md` for a person to read, and `scripts/live_check.py` runs 11 scenarios against a deployed app and reads the result back from the TMS.
+Other checks: `scripts/eval.py` scores the 300 sample conversations, `scripts/phrase_report.py` writes `docs/phrases.md` for a person to read, and `scripts/live_check.py` runs 13 scenarios against a deployed app and reads the result back from the TMS.
 
 ---
 
