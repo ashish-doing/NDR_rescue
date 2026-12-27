@@ -431,9 +431,13 @@ async def ops_action(conv_id: str, body: OpsAction, who: str = Depends(ops)):
             service.save(conv)
             if not cancelled:
                 raise HTTPException(409, "nothing is waiting to be sent")
+            if not service.is_opted_out(conv["tenant"], conv["phone_hash"]):      # an opted-out customer is not messaged
+                service.log_bot(conv_id, service.say("handoff", conv["language"]), conv["data"]["names"])
             return {"ok": True, "cancelled": cancelled}
         if conv["state"] != "human":
             raise HTTPException(409, "take over the chat first")
+        if service.is_opted_out(conv["tenant"], conv["phone_hash"]):          # STOP said in another chat
+            raise HTTPException(409, "this customer opted out; nothing can be sent")
         if body.action == "reattempt":
             try:
                 day = datetime.strptime(body.date, "%Y-%m-%d").date()
@@ -447,7 +451,7 @@ async def ops_action(conv_id: str, body: OpsAction, who: str = Depends(ops)):
             name, payload = "rto", {"reason": body.reason.strip()[:120] or "customer asked ops to return it"}
         else:
             raise HTTPException(422, "unknown action")
-        await service.cancel_pending(conv, f"{who} chose a different action") if name == "rto" else None
+        await service.cancel_pending(conv, f"{who} chose a different action")
         status = await service.write(conv, name, payload)
         service.log(conv_id, "system", f"{who} did {name} from the console: {status}")
         if status == "done":

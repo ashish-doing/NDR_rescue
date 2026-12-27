@@ -380,3 +380,45 @@ def test_ops_actions_refuse_an_opted_out_customer():
     web, auth = _ops_web()
     with web:
         assert web.post(f"/api/ops/conversations/{c}/actions", json={"action": "rto"}, auth=auth).status_code == 409
+
+
+def test_ops_cancel_tells_the_customer():
+    fake, key, c = queued_booking("opstell")
+    web, auth = _ops_web()
+    with web:
+        before = len(bot_texts(c))
+        assert web.post(f"/api/ops/conversations/{c}/actions", json={"action": "cancel_queued"}, auth=auth).status_code == 200
+    assert len(bot_texts(c)) == before + 1
+
+
+def test_ops_cannot_book_after_stop_in_another_chat():
+    fake, key = spy("opsother")
+
+    async def go():
+        a, _ = await service.start("AW-opsother", key)
+        b, _ = await service.start("AW-opsother", key)       # second chat, same customer
+        await service.receive(a, "STOP")
+        return b
+    b = asyncio.run(go())
+    web, auth = _ops_web()
+    with web:
+        web.post(f"/api/ops/conversations/{b}/takeover", auth=auth)
+        r = web.post(f"/api/ops/conversations/{b}/actions", json={"action": "rto"}, auth=auth)
+        assert r.status_code == 409
+    assert not fake.calls("rto")
+
+
+def test_ops_booking_cancels_a_waiting_booking_first():
+    from datetime import datetime, timedelta, timezone
+    fake, key, c = queued_booking("opsfirst")
+    web, auth = _ops_web()
+    day = datetime.now(timezone(timedelta(hours=5, minutes=30))).date() + timedelta(days=2)
+    while day.weekday() == 6:
+        day += timedelta(days=1)
+    with web:
+        web.post(f"/api/ops/conversations/{c}/takeover", auth=auth)
+        fake.down = False
+        body = {"action": "reattempt", "date": day.isoformat(), "slot": "morning"}
+        assert web.post(f"/api/ops/conversations/{c}/actions", json=body, auth=auth).status_code in (200, 409)
+    asyncio.run(service.tick())
+    assert len(fake.calls("reattempt")) <= 1
