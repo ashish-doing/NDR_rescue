@@ -39,11 +39,11 @@
 
 ## Live Demo
 
+*About 5 minutes: a rescue in Hinglish, safety, the ops console and the write-back.*
+
 [![Redeliver demo video](https://img.youtube.com/vi/ZfmdJs2Zpyk/maxresdefault.jpg)](https://youtu.be/ZfmdJs2Zpyk)
 
 ▶️ [Watch the demo on YouTube](https://youtu.be/ZfmdJs2Zpyk)
-
-*About 5 minutes: a rescue in Hinglish, safety, the ops console and the write-back.*
 
 ---
 
