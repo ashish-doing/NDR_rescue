@@ -38,7 +38,9 @@ SLOT_ENDS = {"morning": 12, "afternoon": 16, "evening": 20}     # hour (IST) whe
 def window(today, hour=0):
     """The days we can book. Once today's last slot is over, the window starts tomorrow."""
     start = 1 if hour >= max(SLOT_ENDS.values()) else 0
-    return {"first": (today + timedelta(days=start)).isoformat(), "last": (today + timedelta(days=3)).isoformat()}
+    days = [today + timedelta(days=d) for d in range(start, 4)]
+    days = [d for d in days if d.weekday() != 6]          # never offer a Sunday as the first or last day
+    return {"first": days[0].isoformat(), "last": days[-1].isoformat()}
 
 
 def prompt_for(conv, today, hour=0):

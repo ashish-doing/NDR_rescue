@@ -422,3 +422,17 @@ def test_ops_booking_cancels_a_waiting_booking_first():
         assert web.post(f"/api/ops/conversations/{c}/actions", json=body, auth=auth).status_code in (200, 409)
     asyncio.run(service.tick())
     assert len(fake.calls("reattempt")) <= 1
+
+
+@pytest.mark.parametrize("word", ["mangalvaar", "mangalwar", "guruwar", "guruvaar", "somwar", "budhwar", "shukrawar", "shaniwar"])
+def test_hinglish_weekday_spellings(word):
+    assert any(__import__("re").search(p, word) for p in nlu.WEEKDAYS), word
+
+
+def test_window_never_ends_or_starts_on_sunday():
+    from datetime import date, timedelta
+    for n in range(14):
+        d = date(2026, 12, 21) + timedelta(days=n)
+        for hour in (0, 23):
+            w = agent.window(d, hour)
+            assert date.fromisoformat(w["first"]).weekday() != 6 and date.fromisoformat(w["last"]).weekday() != 6

@@ -133,9 +133,9 @@ def wants_prepaid(t):
 NUMBERS = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "one": 1, "two": 2, "three": 3,
            "ek": 1, "do": 2, "teen": 3, "char": 4, "एक": 1, "दो": 2, "तीन": 3}
 
-WEEKDAYS = [r"monday|\bmon\b|somvar|सोमवार|திங்கள்|సోమవారం", r"tuesday|\btue?s?\b|mangalvar|मंगलवार|செவ்வாய்|మంగళవారం",
-            r"wednesday|\bwed\b|budhvar|बुधवार|புதன்|బుధవారం", r"thursday|\bthu(?:rs?)?\b|\bthr\b|guruvar|गुरुवार|வியாழன்|గురువారం",
-            r"friday|\bfri\b|shukravar|शुक्रवार|வெள்ளி|శుక్రవారం", r"saturday|\bsat\b|shanivar|शनिवार|சனி|శనివారం",
+WEEKDAYS = [r"monday|\bmon\b|so?m[wv]aa?r|सोमवार|திங்கள்|திங்கட்கிழமை|సోమవారం", r"tuesday|\btue?s?\b|mangal ?[wv]aa?r|मंगलवार|செவ்வாய்|మంగళవారం",
+            r"wednesday|\bwed\b|budh ?[wv]aa?r|बुधवार|புதன்|బుధవారం", r"thursday|\bthu(?:rs?)?\b|\bthr\b|guru ?[wv]aa?r|veer ?[wv]aa?r|गुरुवार|வியாழன்|గురువారం",
+            r"friday|\bfri\b|shukra ?[wv]aa?r|शुक्रवार|வெள்ளி|శుక్రవారం", r"saturday|\bsat\b|shani ?[wv]aa?r|शनिवार|சனி|శనివారం",
             r"\bsunday\b|\bsun\b|ravivar|रविवार|ஞாயிறு|ఆదివారం"]
 
 FULL_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
