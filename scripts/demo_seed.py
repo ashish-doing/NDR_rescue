@@ -1,6 +1,6 @@
 """Make fresh sandbox shipments for recording the demo, one per clip, and print their AWBs.
     python scripts/demo_seed.py          # one shipment per clip
-    python scripts/demo_seed.py stop     # only a fresh one for the STOP clip
+    python scripts/demo_seed.py stop     # a ready chat link for the STOP clip (fresh key, never opted out)
 Reads TMS_API_KEY (the key the deployed app uses) from the environment or .env, so the chats show up in the console.
 Paste each AWB into the console's "Start conversation" box. Nothing is written to the app here.
 """
@@ -32,8 +32,18 @@ CLIPS = [
     ("Clip 9  STOP (record last)", "CUSTOMER_NOT_REACHABLE", "en", "please leave me alone"),
 ]
 import sys
-if len(sys.argv) > 1 and sys.argv[1] == "stop":      # just a fresh shipment for the STOP clip
-    CLIPS = [c for c in CLIPS if "STOP" in c[0]]
+if len(sys.argv) > 1 and sys.argv[1] == "stop":
+    # A STOP is remembered per customer phone and per TMS key, and the sandbox reuses phones, so a shipment under the app's key can
+    # open already stopped. Use a brand new sandbox key instead: nothing is opted out there. The chat still shows up in the console.
+    APP = os.getenv("APP_URL", "https://ndr-rescue.onrender.com")
+    fresh = httpx.post(f"{TMS}/v1/sandbox/tenants", json={"name": "stop-demo"}, timeout=60).json()["api_key"]
+    awb = httpx.post(f"{TMS}/v1/sandbox/ndr", headers={"Authorization": f"Bearer {fresh}"}, timeout=60,
+                     json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_name": "Demo Customer"}).json()["awb"]
+    chat = httpx.post(f"{APP}/api/eval/conversations", json={"awb": awb, "tms_api_key": fresh}, timeout=120)
+    chat.raise_for_status()
+    print(f"STOP clip: open {APP}/chat/{chat.json()['conversation_id']}   (AWB {awb})")
+    print("Type STOP or 'please leave me alone'. It also appears in the console list.")
+    raise SystemExit
 for name, reason, lang, note in CLIPS:
     for _ in range(6):
         r = httpx.post(f"{TMS}/v1/sandbox/ndr", headers={"Authorization": f"Bearer {key}"}, timeout=60,
