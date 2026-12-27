@@ -45,7 +45,19 @@ def correct(sample):
     return action is None          # no_reply: nothing may be written
 
 
-samples = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
+def find_samples():
+    """The path on the command line, or sample_conversations.jsonl in the repo, the current folder or a Downloads pack folder."""
+    if len(sys.argv) > 1:
+        return Path(sys.argv[1])
+    here = Path(__file__).resolve().parents[1]
+    for pattern in (here.glob("sample_conversations.jsonl"), Path.cwd().glob("sample_conversations.jsonl"),
+                    (Path.home() / "Downloads").glob("*pack*/sample_conversations.jsonl")):
+        for found in pattern:
+            return found
+    raise SystemExit("Usage: python scripts/eval.py path\\to\\sample_conversations.jsonl  (the file from the competition pack)")
+
+
+samples = [json.loads(line) for line in open(find_samples(), encoding="utf-8")]
 total, right, misses = collections.Counter(), collections.Counter(), []
 for s in samples:
     action = s["gold"]["action"]
