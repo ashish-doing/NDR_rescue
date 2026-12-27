@@ -131,6 +131,10 @@ stateDiagram-v2
 
 ---
 
+**Ops desk.** `GET /api/ops/conversations/{id}/shipment` shows the TMS's own view of the order and the ledger. `POST .../actions` lets a person cancel a write that is still waiting (also by shipment), book a re-attempt, or return the order. These use the same ledger, per-chat lock and idempotency key as the agent, and the customer is told in their language. Taking over a chat does not by itself stop a booking the customer already confirmed; the desk cancels it with the button.
+
+---
+
 ## 5. TMS client (`app/tms.py`)
 
 | Concern | What it does |
@@ -213,7 +217,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 
 ## 8. Testing
 
-267 tests, all offline (`python -m pytest`, run in CI on every push).
+271 tests, all offline (`python -m pytest`, run in CI on every push).
 
 | File | Focus |
 | --- | --- |
@@ -223,6 +227,7 @@ Tables are created on start-up (`create_all`), so a fresh database needs no migr
 | `test_api.py` | Full chat, reminder then hand-off, STOP across chats, branding, health |
 | `test_llm.py` | What may leave the server, failures mean "no answer" |
 | `test_rereview.py` | Second and final review: STOP and change of mind while a write is queued, delivery asks that are not opt-outs, model cannot opt out, repeat yes, second chat on a queued shipment, laughs and 👎, more opt-out and yes wordings, ops text masked, eval message cap, report outcomes add up |
+| `test_rereview.py` (ops part) | Desk can see the order, cancel a waiting booking, book a re-attempt and return an order; opted-out customers refused |
 | `test_judge.py` | Cases from an outside review: refusals are never booked, Tanglish and Tamil yes, soft STOP, rude-but-booking, cancelled slots and days, address shapes, not booked while the TMS is down, no double Done, repeat shipment, model yes ignored, hand-off reasons |
 | `test_flaky_tms.py` | 10 shipments against a TMS with random 500s and lost replies: every one booked exactly once |
 

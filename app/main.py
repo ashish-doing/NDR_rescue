@@ -390,6 +390,79 @@ def one_conversation(conv_id: str):
     return timeline(conv_id)
 
 
+@app.get("/api/ops/conversations/{conv_id}/shipment", dependencies=[Depends(ops)])
+async def ops_shipment(conv_id: str):
+    """What the desk needs to serve the customer: writes sent or waiting, and the TMS's own view of the order, live."""
+    conv = service.load(conv_id)
+    if not conv:
+        raise HTTPException(404)
+    with engine.begin() as db:
+        rows = db.execute(select(writes.c.action, writes.c.status, writes.c.payload).where(
+            writes.c.tenant == conv["tenant"], writes.c.ndr_id == conv["data"].get("ndr_id")).order_by(writes.c.id)).all()
+    live = None
+    try:
+        ship = await service.client_for(service.decrypt(conv["key_enc"])).shipment(conv["awb"])
+        live = {"status": ship.get("status"), "payment_mode": ship.get("payment_mode"), "next_attempt": ship.get("next_attempt"),
+                "address": ship.get("address"), "opted_out": ship.get("opted_out"), "timeline": ship.get("timeline", [])[-6:]}
+    except (TMSError, TMSUnavailable):
+        pass                                          # the panel says the TMS could not be reached
+    return {"writes": [{"action": a, "status": st, "payload": p} for a, st, p in rows], "live": live,
+            "queued": any(st == "pending" and a != "opt_out" for a, st, _ in rows), "state": conv["state"]}
+
+
+class OpsAction(BaseModel):
+    action: str
+    date: str = ""
+    slot: str = ""
+    reason: str = ""
+
+
+@app.post("/api/ops/conversations/{conv_id}/actions")
+async def ops_action(conv_id: str, body: OpsAction, who: str = Depends(ops)):
+    """Serve a customer request from the desk: cancel a booking that is still waiting, book a re-attempt, or return the order.
+    Goes through the same ledger, lock and idempotency key as the agent, and the customer is told in their language."""
+    async with service.locks[conv_id]:
+        conv = service.load(conv_id)
+        if not conv or conv["state"] == "opted_out":
+            raise HTTPException(409, "this customer opted out; nothing can be sent")
+        if body.action == "cancel_queued":
+            cancelled = await service.cancel_pending(conv, f"{who} cancelled it from the console")
+            conv["data"] = {k: v for k, v in conv["data"].items() if k != "queued"}
+            service.save(conv)
+            if not cancelled:
+                raise HTTPException(409, "nothing is waiting to be sent")
+            return {"ok": True, "cancelled": cancelled}
+        if conv["state"] != "human":
+            raise HTTPException(409, "take over the chat first")
+        if body.action == "reattempt":
+            try:
+                day = datetime.strptime(body.date, "%Y-%m-%d").date()
+            except ValueError:
+                raise HTTPException(422, "pick a date")
+            today = datetime.now(service.IST).date()
+            if body.slot not in ("morning", "afternoon", "evening") or not today <= day <= today + timedelta(days=7) or day.weekday() == 6:
+                raise HTTPException(422, "pick a slot, and a day from today to 7 days ahead, not a Sunday")
+            name, payload = "reattempt", {"date": body.date, "slot": body.slot}
+        elif body.action == "rto":
+            name, payload = "rto", {"reason": body.reason.strip()[:120] or "customer asked ops to return it"}
+        else:
+            raise HTTPException(422, "unknown action")
+        await service.cancel_pending(conv, f"{who} chose a different action") if name == "rto" else None
+        status = await service.write(conv, name, payload)
+        service.log(conv_id, "system", f"{who} did {name} from the console: {status}")
+        if status == "done":
+            conv["data"] = {**{k: v for k, v in conv["data"].items() if k != "queued"}, "booked": [name, payload]}
+            service.log_bot(conv_id, service.say(f"done_{name}", conv["language"], **payload), conv["data"]["names"])
+        elif status == "pending":
+            conv["data"] = {**conv["data"], "queued": [name, payload]}
+            service.log_bot(conv_id, service.say("pending", conv["language"]), conv["data"]["names"])
+        service.save(conv)
+        if status in ("rejected", "duplicate"):
+            raise HTTPException(409, "the TMS refused it" if status == "rejected"
+                                else "a different change is already recorded for this shipment: change it in the TMS")
+        return {"ok": True, "status": status}
+
+
 @app.post("/api/ops/start/{awb}", dependencies=[Depends(ops)])
 async def ops_start(awb: str):
     conv_id, _ = await service.start(awb, config.TMS_API_KEY)

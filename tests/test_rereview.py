@@ -310,3 +310,73 @@ def test_when_the_first_chat_cancels_the_second_queued_chat_is_told():
 def test_last_clear_opt_out_wordings(text):
     assert nlu.is_stop(text), text
     assert agent.handle(conv(), text, MONDAY).action == ("opt_out", {}), text
+
+
+# ---- ops desk: see the order, cancel a waiting booking, serve a request ----
+def _ops_web():
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    return TestClient(app), ("ops", "test")
+
+
+def test_ops_can_see_the_order_and_cancel_a_waiting_booking():
+    fake, key, c = queued_booking("opscancel")
+    web, auth = _ops_web()
+    with web:
+        info = web.get(f"/api/ops/conversations/{c}/shipment", auth=auth).json()
+        assert info["queued"] and info["writes"][0]["status"] == "pending"
+        assert web.post(f"/api/ops/conversations/{c}/takeover", auth=auth).status_code == 200
+        r = web.post(f"/api/ops/conversations/{c}/actions", json={"action": "cancel_queued"}, auth=auth)
+        assert r.status_code == 200 and r.json()["cancelled"] == ["reattempt"]
+        assert web.post(f"/api/ops/conversations/{c}/actions", json={"action": "cancel_queued"}, auth=auth).status_code == 409
+        assert not web.get(f"/api/ops/conversations/{c}/shipment", auth=auth).json()["queued"]
+    fake.down = False
+    asyncio.run(service.tick())
+    assert not fake.calls("reattempt")                                  # never sent after the desk cancelled it
+
+
+def test_ops_can_book_a_reattempt_and_the_customer_is_told():
+    from datetime import datetime, timedelta, timezone
+    fake, key = spy("opsbook")
+
+    async def go():
+        c, _ = await service.start("AW-opsbook", key)
+        return c
+    c = asyncio.run(go())
+    web, auth = _ops_web()
+    day = datetime.now(timezone(timedelta(hours=5, minutes=30))).date() + timedelta(days=1)
+    while day.weekday() == 6:
+        day += timedelta(days=1)
+    with web:
+        body = {"action": "reattempt", "date": day.isoformat(), "slot": "evening"}
+        assert web.post(f"/api/ops/conversations/{c}/actions", json=body, auth=auth).status_code == 409   # take over first
+        web.post(f"/api/ops/conversations/{c}/takeover", auth=auth)
+        assert web.post(f"/api/ops/conversations/{c}/actions", json={**body, "slot": "midnight"}, auth=auth).status_code == 422
+        assert web.post(f"/api/ops/conversations/{c}/actions", json=body, auth=auth).json()["status"] == "done"
+    assert len(fake.calls("reattempt")) == 1
+    assert any("booked" in t.lower() for t in bot_texts(c))
+
+
+def test_ops_return_cancels_a_waiting_booking_first():
+    fake, key, c = queued_booking("opsrto")
+    web, auth = _ops_web()
+    with web:
+        web.post(f"/api/ops/conversations/{c}/takeover", auth=auth)
+        fake.down = False
+        r = web.post(f"/api/ops/conversations/{c}/actions", json={"action": "rto"}, auth=auth)
+        assert r.json()["status"] == "done"
+    assert fake.calls("rto") and not fake.calls("reattempt")
+
+
+def test_ops_actions_refuse_an_opted_out_customer():
+    fake, key = spy("opsout")
+
+    async def go():
+        c, _ = await service.start("AW-opsout", key)
+        await service.receive(c, "STOP")
+        return c
+    c = asyncio.run(go())
+    web, auth = _ops_web()
+    with web:
+        assert web.post(f"/api/ops/conversations/{c}/actions", json={"action": "rto"}, auth=auth).status_code == 409

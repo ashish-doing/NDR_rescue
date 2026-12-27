@@ -10,7 +10,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Postgres](https://img.shields.io/badge/Neon_Postgres-00E599?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-267_passing-0f766e?style=for-the-badge)
+![Tests](https://img.shields.io/badge/tests-271_passing-0f766e?style=for-the-badge)
 ![CI](https://img.shields.io/github/actions/workflow/status/ashish-doing/NDR_rescue/ci.yml?style=for-the-badge&label=CI)
 
 <br>
@@ -121,7 +121,7 @@ Full diagram, data model and trade-offs: [ARCHITECTURE.md](./ARCHITECTURE.md).
 | TMS client | Retries with backoff, 30/min limiter, pagination, Idempotency-Key | `app/tms.py` |
 | Write ledger | One write per NDR and action, even after crashes or lost replies | `app/service.py`, `app/db.py` |
 | Timeline | Every message, write and system event per shipment | `events` table |
-| Ops console | Live list, filters, chat view, take over, reply, metrics. Chats waiting for a person come first, each with the reason it reached the desk | `app/static/console.html` |
+| Ops console | Live list, filters, chat view, take over, reply, metrics. Chats waiting for a person come first, each with the reason it reached the desk. An order panel shows the TMS status live and lets the desk cancel a booking that is still waiting, book a re-attempt, or return the order | `app/static/console.html` |
 | Safety | PII masked, templates only, STOP across chats | [Architecture, section 7](./ARCHITECTURE.md#7-safety-and-privacy) |
 | Per-brand settings | Allowed actions, languages, tone, name, colour | `app/brands.json` |
 | Cost per rescue | Estimate from message and model-call counts | `/api/ops/metrics` |
@@ -221,13 +221,15 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 | `POST` | `/api/ops/start/{awb}` | Start a chat (login) |
 | `POST` | `/api/ops/conversations/{id}/takeover` | Human takes over (login) |
 | `POST` | `/api/ops/conversations/{id}/messages` | Reply as ops (login) |
+| `GET` | `/api/ops/conversations/{id}/shipment` | The order as the TMS shows it now, plus writes sent or waiting (login) |
+| `POST` | `/api/ops/conversations/{id}/actions` | Cancel a waiting booking, book a re-attempt, or return the order; the customer is told (login) |
 | `GET` | `/api/ops/metrics` | Contacted, resolved, rescued, rescued %, median minutes, cost per rescue (login) |
 | `GET`, `HEAD` | `/health` | Uptime check |
 
 ## Tests
 
 ```bash
-python -m pytest                                   # 267 tests, offline
+python -m pytest                                   # 271 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
 python scripts/phrase_report.py                    # rewrites docs/phrases.md (131 sentences)
 python scripts/try.py                              # type your own sentences, no network needed
@@ -255,7 +257,7 @@ NDR_rescue/
 │   ├── brands.py        per-brand settings (reads brands.json)
 │   ├── db.py  security.py  config.py
 │   └── static/          chat, console, report, login, landing (HTML) and ui.css
-├── tests/               267 tests, plus a fake TMS that fails on purpose
+├── tests/               271 tests, plus a fake TMS that fails on purpose
 ├── scripts/             eval.py, live_check.py, phrase_report.py, try.py, probe.py
 ├── docs/
 │   ├── discovery.md     the M1 note

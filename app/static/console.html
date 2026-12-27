@@ -12,6 +12,9 @@
 #empty { padding: 2rem 1rem; text-align: center; color: var(--mute); }
 #head { padding: 0.8rem 1rem; border-bottom: 1px solid var(--line); display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 #head b { word-break: break-all; } #back { display: none; } #head .sp { margin-left: auto; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+#tools { padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); font-size: 0.85rem; display: grid; gap: 0.5rem; background: var(--soft); }
+#tools button, #tools input, #tools select { padding: 0.3rem 0.6rem; font-size: 0.85rem; } #tools .lbl { color: var(--mute); margin-right: 0.3rem; }
+#acts { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; } #queued { color: var(--warn); } #live small { color: var(--mute); display: block; }
 #log { flex: 1; overflow: auto; padding: 1rem; } #log .none { text-align: center; color: var(--mute); margin-top: 3rem; }
 .m { max-width: min(85%, 32rem); margin: 0.4rem 0; padding: 0.5rem 0.8rem; border-radius: 0.9rem; background: var(--them); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 .m.customer { margin-left: auto; background: var(--me); border-color: transparent; } .m.ops { background: var(--ops); border-color: transparent; }
@@ -39,6 +42,16 @@
     <section id="detail" class="card">
       <div id="head"><button id="back" class="ghost">Back</button><b id="title">Select a shipment</b><span id="chip"></span>
         <span class="sp"><button id="open" class="ghost" hidden>Open customer chat</button><button id="call" class="ghost" hidden>Call</button><button id="take" hidden>Take over</button></span></div>
+      <div id="tools" hidden>
+        <div id="live"></div>
+        <div id="queued" hidden><b>A booking is waiting to be sent.</b> <button type="button" id="cancelq" class="ghost">Cancel the waiting booking</button></div>
+        <div id="acts" hidden>
+          <span class="lbl">Serve the customer's request:</span>
+          <input type="date" id="adate" aria-label="Date"><select id="aslot" aria-label="Slot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening" selected>Evening</option></select>
+          <button type="button" id="abook">Book re-attempt</button>
+          <button type="button" id="areturn" class="ghost">Return order to origin</button>
+        </div>
+      </div>
       <div id="log"><p class="none">Pick a shipment on the left to see the chat.</p></div>
       <form id="compose"><input id="msg" placeholder="Reply as ops" aria-label="Reply as ops" autocomplete="off" disabled><button id="send" disabled>Send</button></form>
     </section>
@@ -87,8 +100,28 @@ function select(c) {
   $("title").textContent = c.awb; $("chip").className = "chip " + c.state; $("chip").textContent = nice(c.state);
   $("open").hidden = false; $("take").hidden = false; $("call").hidden = !canCall; $("open").onclick = () => window.open("/chat/" + c.id, "_blank");
   const human = c.state === "human"; $("msg").disabled = $("send").disabled = !human; $("take").hidden = human;
-  $("msg").placeholder = human ? "Reply as ops" : "Take over to reply"; load(); refresh();
+  $("msg").placeholder = human ? "Reply as ops" : "Take over to reply"; load(); refresh(); tools();
 }
+async function tools() {
+  if (!current) return;
+  const t = await api(`conversations/${current}/shipment`); if (!t) return;
+  $("tools").hidden = false;
+  const live = el("div"), l = t.live;
+  live.append(el("b", l ? `TMS now: ${nice(l.status)} · ${l.payment_mode || "?"}${l.next_attempt ? " · next attempt " + (l.next_attempt.date || l.next_attempt) : ""}` : "TMS could not be reached right now"));
+  if (l && l.address) live.append(el("small", `Address: ${l.address.line1 || ""}, ${l.address.city || ""} ${l.address.pincode || ""}`));
+  if (t.writes.length) live.append(el("small", "Writes: " + t.writes.map(w => `${w.action} ${w.status}`).join(" · ")));
+  $("live").replaceChildren(live);
+  $("queued").hidden = !t.queued; $("acts").hidden = t.state !== "human";
+}
+$("cancelq").onclick = async () => { if (await post(`conversations/${current}/actions`, {action: "cancel_queued"})) { toast("Waiting booking cancelled"); tools(); load(); } };
+$("abook").onclick = async () => {
+  if (!$("adate").value) return toast("Pick a date first");
+  if (await post(`conversations/${current}/actions`, {action: "reattempt", date: $("adate").value, slot: $("aslot").value})) { toast("Re-attempt booked, customer told"); tools(); load(); }
+};
+$("areturn").onclick = async () => {
+  if (!confirm("Return this order to origin? This cannot be undone.")) return;
+  if (await post(`conversations/${current}/actions`, {action: "rto"})) { toast("Return requested, customer told"); tools(); load(); }
+};
 async function load() {
   if (!current) return;
   const list = await api("conversations/" + current); if (!list) return;
@@ -130,5 +163,5 @@ usr.onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; usr.setAtt
 document.addEventListener("click", () => { menu.hidden = true; usr.setAttribute("aria-expanded", "false"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") { menu.hidden = true; usr.setAttribute("aria-expanded", "false"); } });
 document.getElementById("out").onclick = async e => { e.preventDefault(); await fetch("/api/logout", {method: "POST"}); location.href = "/login"; };
-metrics(); refresh(); setInterval(() => { refresh(); load(); metrics(); }, 5000);
+metrics(); refresh(); let beat = 0; setInterval(() => { refresh(); load(); metrics(); if (++beat % 4 === 0) tools(); }, 5000);
 </script>
