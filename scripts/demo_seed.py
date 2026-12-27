@@ -1,5 +1,6 @@
 """Make fresh sandbox shipments for recording the demo, one per clip, and print their AWBs.
-    python scripts/demo_seed.py
+    python scripts/demo_seed.py          # one shipment per clip
+    python scripts/demo_seed.py stop     # only a fresh one for the STOP clip
 Reads TMS_API_KEY (the key the deployed app uses) from the environment or .env, so the chats show up in the console.
 Paste each AWB into the console's "Start conversation" box. Nothing is written to the app here.
 """
@@ -30,6 +31,9 @@ CLIPS = [
     ("Clip 7  Ops desk", "CUSTOMER_REFUSED", "en", "Take over -> Book re-attempt, then Return order"),
     ("Clip 9  STOP (record last)", "CUSTOMER_NOT_REACHABLE", "en", "please leave me alone"),
 ]
+import sys
+if len(sys.argv) > 1 and sys.argv[1] == "stop":      # just a fresh shipment for the STOP clip
+    CLIPS = [c for c in CLIPS if "STOP" in c[0]]
 for name, reason, lang, note in CLIPS:
     for _ in range(6):
         r = httpx.post(f"{TMS}/v1/sandbox/ndr", headers={"Authorization": f"Bearer {key}"}, timeout=60,
