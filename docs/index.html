@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Redeliver: how it works and why</title>
-<meta name="description" content="A failed cash-on-delivery order is chased on chat, fixed in the customer's language and written back to the delivery system once. The design, the choices and the trade-offs.">
+<meta name="description" content="A failed cash-on-delivery order is chased on chat, fixed in the customer's language and written back to Dellivery's system once. The design, the choices and the trade-offs.">
 <style>
 :root {
   --bg:#f6f3ec; --card:#fffdf8; --ink:#1d1b16; --mute:#5f5b4f; --line:#e2dccd; --brand:#0f766e; --brand-soft:#dcebe7; --warm:#9a5b13; --warm-soft:#f6e8d2;
@@ -69,7 +69,7 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
   <div class="grid2">
     <div>
       <h1>Save the delivery before it turns into a return.</h1>
-      <p class="lead">When a courier cannot deliver a cash-on-delivery parcel, Redeliver messages the customer in their own language, agrees a new slot, address or payment, and writes the result to the delivery system once. Built for the India AI Open Round 2 brief, "Dellivery NDR Rescue".</p>
+      <p class="lead">When a courier cannot deliver a cash-on-delivery parcel, Redeliver messages the customer in their own language, agrees a new slot, address or payment, and writes the result to Dellivery's system once. Built for the India AI Open Round 2 brief, "Dellivery NDR Rescue".</p>
       <div class="btns"><a class="p" href="https://ndr-rescue.onrender.com/">Open the live app</a><a href="https://ndr-rescue.onrender.com/report">See the report</a><a href="https://github.com/ashish-doing/NDR_rescue">Read the code</a></div>
     </div>
     <div class="chat" aria-label="Sample chat"><div class="h"><i>W</i>Wakefit delivery</div>
@@ -92,11 +92,11 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
 <p style="margin-top:1.2rem">Calling every customer does not scale, and someone who ignores a call often answers a message. So the job is a short chat that ends in one correct change, or in a person when it cannot.</p></section>
 
 <section id="flow" class="rv"><span class="no">02</span><h2>How it works</h2>
-<p class="lead">The model reads. Code decides. Every sentence a customer sees is a fixed template, and nothing is written to the delivery system until the customer clearly says yes.</p>
+<p class="lead">The model reads. Code decides. Every sentence a customer sees is a fixed template, and nothing is written to Dellivery's system until the customer clearly says yes.</p>
 <div class="flow">
-<svg viewBox="0 0 860 250" role="img" aria-label="Flow from the delivery system through the poller, chat, agent and confirmation to the write and the ops console">
+<svg viewBox="0 0 860 250" role="img" aria-label="Flow from Dellivery's TMS through the poller, chat, agent and confirmation to the write and the ops console">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a8574"/></marker></defs>
-<rect class="b" x="10" y="90" width="130" height="64" rx="10"/><text x="75" y="118" text-anchor="middle">Delivery system</text><text x="75" y="136" text-anchor="middle" class="m">TMS (sandbox)</text>
+<rect class="b" x="10" y="90" width="130" height="64" rx="10"/><text x="75" y="118" text-anchor="middle">Dellivery TMS</text><text x="75" y="136" text-anchor="middle" class="m">TMS (sandbox)</text>
 <rect class="b" x="190" y="90" width="130" height="64" rx="10"/><text x="255" y="118" text-anchor="middle">Poller</text><text x="255" y="136" text-anchor="middle" class="m">new failed attempts</text>
 <rect class="h" x="370" y="20" width="150" height="64" rx="10"/><text x="445" y="48" text-anchor="middle">Chat with customer</text><text x="445" y="66" text-anchor="middle" class="m">4 languages, templates</text>
 <rect class="h" x="370" y="160" width="150" height="64" rx="10"/><text x="445" y="188" text-anchor="middle">Agent (state machine)</text><text x="445" y="206" text-anchor="middle" class="m">rules decide, model reads</text>
@@ -105,20 +105,20 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
 <rect class="b" x="740" y="160" width="110" height="64" rx="10"/><text x="795" y="188" text-anchor="middle">Ops console</text><text x="795" y="206" text-anchor="middle" class="m">take over, report</text>
 <path class="a" marker-end="url(#ar)" d="M140 122H190"/><path class="a" marker-end="url(#ar)" d="M320 112L370 62"/><path class="a" marker-end="url(#ar)" d="M445 84V160"/><path class="a" marker-end="url(#ar)" d="M520 192L570 132"/><path class="a" marker-end="url(#ar)" d="M700 112L740 62"/><path class="a" marker-end="url(#ar)" d="M700 132L740 182"/>
 </svg>
-<ol><li>A failed attempt arrives from the delivery system.</li><li>The poller starts a chat in the customer's language.</li><li>The agent reads each reply with rules.</li><li>It repeats the change back and waits for a clear yes.</li><li>One idempotent write goes to the delivery system.</li><li>The ops console shows everything and can take over.</li></ol>
+<ol><li>A failed attempt arrives from Dellivery's system.</li><li>The poller starts a chat in the customer's language.</li><li>The agent reads each reply with rules.</li><li>It repeats the change back and waits for a clear yes.</li><li>One idempotent write goes to Dellivery's system.</li><li>The ops console shows everything and can take over.</li></ol>
 </div>
 <table><thead><tr><th>Step</th><th>What happens</th></tr></thead><tbody>
 <tr><td>1. Start</td><td>A failed attempt arrives. Its reason picks the opening message, and the customer's profile language picks the language.</td></tr>
 <tr><td>2. Understand</td><td>Rules read the reply: day, slot, address, pincode, yes or no, STOP. If the rules miss, a small model may name one item from a fixed list for a short message. It can never say yes, no or stop and never writes to the customer.</td></tr>
 <tr><td>3. Ask for what is missing</td><td>Day and time can come in separate messages. A wrong pincode is asked again, and whatever was already given is kept.</td></tr>
 <tr><td>4. Confirm</td><td>The agent repeats the change back. Only a clear yes moves on. A no goes back to the question.</td></tr>
-<tr><td>5. Write back</td><td>One idempotent write to the delivery system, then a timeline entry. A retry can never book the same re-attempt twice.</td></tr>
+<tr><td>5. Write back</td><td>One idempotent write to Dellivery's system, then a timeline entry. A retry can never book the same re-attempt twice.</td></tr>
 <tr><td>6. Hand over</td><td>One reminder after 30 quiet minutes. Then, or after three messages it cannot read, or when asked for a person, the chat goes to ops with the time to expect a reply.</td></tr></tbody></table></section>
 
 <section id="choices" class="rv"><span class="no">03</span><h2>Choices, and the reason for each</h2>
 <table><thead><tr><th>Choice</th><th>Why</th></tr></thead><tbody>
 <tr><td>Replies are templates, not model output</td><td>A model that writes to customers can promise a refund or a discount. Templates cannot. It also makes every reply testable, which is how 126 sentences are checked.</td></tr>
-<tr><td>Idempotency key is <code>sha256(ndr_id:action)</code>, with no date or slot in it</td><td>If a key included the slot, a customer who changed their mind would book twice. This way the delivery system sees one re-attempt per failed attempt, and a second change goes to a person.</td></tr>
+<tr><td>Idempotency key is <code>sha256(ndr_id:action)</code>, with no date or slot in it</td><td>If a key included the slot, a customer who changed their mind would book twice. This way Dellivery's system sees one re-attempt per failed attempt, and a second change goes to a person.</td></tr>
 <tr><td>A "no" is checked before a "yes"</td><td>"Nahi, haan kal theek hai" contains both. Reading the yes first would book the wrong thing.</td></tr>
 <tr><td>Window of today to +3 days, never Sunday</td><td>That is what the sandbox accepts. Dates are shown as "Fri 25 Dec", never "in 3 days", so there is nothing to work out.</td></tr>
 <tr><td>Slots end at 12, 4 and 8</td><td>The client did not define slot hours. This is our assumption and is on the list of questions for the client.</td></tr>
@@ -134,7 +134,7 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
  <div class="tile"><h3>Call mode</h3><p>Hands-free: it reads the reply, listens, and carries on, like a phone call with no phone.</p></div>
  <div class="tile"><h3>Five languages</h3><p>English, Hinglish, Hindi, Tamil and Telugu (Telugu was added last and is lighter on testing), with typos, short forms and dates like "25 ko" understood.</p></div>
  <div class="tile"><h3>Remembers the chat</h3><p>If you give the day first and the time later, or a wrong pincode, it carries on without asking again.</p></div>
- <div class="tile"><h3>Track</h3><p>One tap shows the delivery system's own timeline for the order.</p></div>
+ <div class="tile"><h3>Track</h3><p>One tap shows Dellivery's own timeline for the order.</p></div>
  <div class="tile"><h3>A person, with a time</h3><p>When a chat goes to a person, the customer is told when to expect a reply.</p></div>
 </div></section>
 
@@ -143,17 +143,17 @@ footer { text-align:center; color:var(--mute); font-size:.88rem; padding:2.5rem 
  <div class="tile"><h3>Nothing without a yes</h3><p>Every change is read back first. Only a reply made entirely of agreeing words counts. "Ok but change address" does not.</p></div>
  <div class="tile"><h3>STOP is immediate</h3><p>Common phrasings in all five languages, all of that customer's orders, even after an ops takeover. Unusual wording can still be missed.</p></div>
  <div class="tile"><h3>No promises</h3><p>Refund and discount requests get a fixed "we cannot offer that" and go back to the delivery question.</p></div>
- <div class="tile"><h3>Personal data</h3><p>Phone numbers are hashed, the delivery-system key is encrypted, stored messages are masked.</p></div>
+ <div class="tile"><h3>Personal data</h3><p>Phone numbers are hashed, the Dellivery TMS key is encrypted, stored messages are masked.</p></div>
  <div class="tile"><h3>Locked doors</h3><p>Signed cookie login that sign-out really ends, lock-out after 8 wrong passwords, same-site checks on every change, no caching of private pages.</p></div>
  <div class="tile"><h3>Limits</h3><p>Chat links expire after 72 hours and message floods are slowed per chat and per address.</p></div>
 </div></section>
 
 <section id="proof" class="rv"><span class="no">06</span><h2>Proof it works</h2>
 <div class="row g4">
- <div class="tile"><b class="n">283</b><p>automated tests, including a delivery system that randomly returns 500s and loses replies</p></div>
+ <div class="tile"><b class="n">283</b><p>automated tests, including a Dellivery TMS that randomly returns 500s and loses replies</p></div>
  <div class="tile"><b class="n">131</b><p>sentences in 5 languages checked against the expected reply and action</p></div>
- <div class="tile"><b class="n">11 / 11</b><p>scenarios pass against the live app from a script anyone can run</p></div>
- <div class="tile"><b class="n">1</b><p>write per rescue, checked in the delivery system's timeline</p></div>
+ <div class="tile"><b class="n">13 / 13</b><p>scenarios pass against the live app from a script anyone can run</p></div>
+ <div class="tile"><b class="n">1</b><p>write per rescue, checked in Dellivery's timeline</p></div>
 </div>
 <p style="margin-top:1.2rem">After a chat ends, the sandbox timeline holds exactly one entry: <code>REATTEMPT_SCHEDULED: 2026-12-25 evening: booked on chat</code>.</p></section>
 
