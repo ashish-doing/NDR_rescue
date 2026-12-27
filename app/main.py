@@ -524,6 +524,11 @@ def ui_css():
     return FileResponse(STATIC / "ui.css", media_type="text/css")
 
 
+@app.get("/theme.js")
+def theme_js():
+    return FileResponse(STATIC / "theme.js", media_type="application/javascript")
+
+
 @app.get("/api/public")
 def public_info():
     """Only what the landing page shows. No secrets, no data."""

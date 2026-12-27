@@ -7,13 +7,22 @@
   --me: #d5e8e3; --them: #fffdf8; --ops: #dfe7f1; --radius: 0.9rem; --shadow: 0 1px 0 rgba(29, 27, 22, .04);
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
 }
+/* Dark follows the device unless the person picks a theme with the button in the top bar (theme.js). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --ink: #ece7da; --mute: #a8a291; --line: #2e2b22; --bg: #14130f; --card: #1b1913; --soft: #25231b; --nav: #0e0d0a;
     --ok-bg: #16331f; --ok: #79d59e; --warn-bg: #33270f; --warn: #e0b265; --bad-bg: #3b1a16; --bad: #f2a199; --info-bg: #1b2a44; --info: #a6c0f2;
     --me: #1f3a36; --them: #1b1913; --ops: #222c3d; --shadow: none;
   }
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ece7da; --mute: #a8a291; --line: #2e2b22; --bg: #14130f; --card: #1b1913; --soft: #25231b; --nav: #0e0d0a;
+    --ok-bg: #16331f; --ok: #79d59e; --warn-bg: #33270f; --warn: #e0b265; --bad-bg: #3b1a16; --bad: #f2a199; --info-bg: #1b2a44; --info: #a6c0f2;
+    --me: #1f3a36; --them: #1b1913; --ops: #222c3d; --shadow: none;
+}
+:root[data-theme="light"] { color-scheme: light; }
+.nav .theme { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); min-height: 2rem; padding: 0.2rem 0.65rem; font-size: 0.85rem; border-radius: 99px; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", sans-serif; color: var(--ink); background: var(--bg); }
