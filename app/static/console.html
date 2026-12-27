@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Console</title><link rel="stylesheet" href="/ui.css">
 <style>
+body.nostats #stats { display: none; } body.nostats #list, body.nostats #detail { height: min(82vh, 52rem); } body.notools #tools { display: none; }
 #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
 .stat { padding: 0.8rem 1rem; } .stat b { display: block; font-size: 1.6rem; line-height: 1.2; } .stat span { color: var(--mute); font-size: 0.85rem; }
 #bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; } #bar input { flex: 1 1 10rem; } #bar select { flex: 1 1 8rem; max-width: 12rem; } #bar button { flex: 1 1 100%; } @media (min-width: 40rem) { #bar button { flex: 0 0 auto; } #bar select { flex: 0 1 11rem; } }
@@ -36,12 +37,13 @@
     <select id="state" aria-label="State"><option value="">All states</option><option>open</option><option>confirming</option><option>resolved</option><option>human</option><option>closed</option><option>opted_out</option></select>
     <select id="reason" aria-label="Reason"><option value="">All reasons</option><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option><option>CUSTOMER_REFUSED</option><option>FUTURE_DELIVERY_REQUESTED</option><option>COD_NOT_READY</option></select>
     <input id="awb" placeholder="AWB number" aria-label="AWB number" autocomplete="off"><button id="start">Start conversation</button>
+    <button id="nums" class="ghost" type="button" aria-pressed="false">Hide numbers</button>
   </div>
   <div id="main">
     <section id="list" class="card"><div id="rows"></div></section>
     <section id="detail" class="card">
       <div id="head"><button id="back" class="ghost">Back</button><b id="title">Select a shipment</b><span id="chip"></span>
-        <span class="sp"><button id="open" class="ghost" hidden>Open customer chat</button><button id="call" class="ghost" hidden>Call</button><button id="take" hidden>Take over</button></span></div>
+        <span class="sp"><button id="ttog" class="ghost" type="button" hidden>Hide order tools</button><button id="open" class="ghost" hidden>Open customer chat</button><button id="call" class="ghost" hidden>Call</button><button id="take" hidden>Take over</button></span></div>
       <div id="tools" hidden>
         <div id="live"></div>
         <div id="queued" hidden><b>A booking is waiting to be sent.</b> <button type="button" id="cancelq" class="ghost">Cancel the waiting booking</button></div>
@@ -105,7 +107,7 @@ function select(c) {
 async function tools() {
   if (!current) return;
   const t = await api(`conversations/${current}/shipment`); if (!t) return;
-  $("tools").hidden = false;
+  $("tools").hidden = false; $("ttog").hidden = false;
   const live = el("div"), l = t.live;
   live.append(el("b", l ? `TMS now: ${nice(l.status)} · ${l.payment_mode || "?"}${l.next_attempt ? " · next attempt " + (l.next_attempt.date || l.next_attempt) : ""}` : "TMS could not be reached right now"));
   if (l && l.address) live.append(el("small", `Address: ${l.address.line1 || ""}, ${l.address.city || ""} ${l.address.pincode || ""}`));
@@ -113,6 +115,12 @@ async function tools() {
   $("live").replaceChildren(live);
   $("queued").hidden = !t.queued; $("acts").hidden = t.state !== "human";
 }
+// hide the numbers row and the order tools so the chat gets the room; the choice is remembered
+const flip = (cls, btn, on, off) => { const hid = document.body.classList.toggle(cls); btn.textContent = hid ? on : off; btn.setAttribute("aria-pressed", hid); return hid; };
+$("nums").onclick = () => { try { localStorage.setItem("nostats", flip("nostats", $("nums"), "Show numbers", "Hide numbers") ? "1" : "0"); } catch (e) {} };
+$("ttog").onclick = () => { try { localStorage.setItem("notools", flip("notools", $("ttog"), "Show order tools", "Hide order tools") ? "1" : "0"); } catch (e) {} };
+try { if (localStorage.getItem("nostats") === "1") flip("nostats", $("nums"), "Show numbers", "Hide numbers");
+      if (localStorage.getItem("notools") === "1") flip("notools", $("ttog"), "Show order tools", "Hide order tools"); } catch (e) {}
 $("cancelq").onclick = async () => { if (await post(`conversations/${current}/actions`, {action: "cancel_queued"})) { toast("Waiting booking cancelled"); tools(); load(); } };
 $("abook").onclick = async () => {
   if (!$("adate").value) return toast("Pick a date first");
