@@ -16,7 +16,7 @@
 <br>
 
 [![Live demo](https://img.shields.io/badge/Live_demo-ndr--rescue.onrender.com-0f766e?style=for-the-badge)](https://ndr-rescue.onrender.com)
-[![Demo video](https://img.shields.io/badge/Demo_video-watch-b91c1c?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/REPLACE_VIDEO_ID)
+[![Demo video](https://img.shields.io/badge/Demo_video-watch-b91c1c?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/ZfmdJs2Zpyk)
 [![Explainer](https://img.shields.io/badge/Explainer_site-read-1c1917?style=for-the-badge)](https://ashishdoing.me/NDR_rescue/)
 
 [Architecture](./ARCHITECTURE.md) · [Discovery note](./docs/discovery.md) · [Sentences tested](./docs/phrases.md) · [Evaluation map](#evaluation-map) · [Screenshots](#screenshots) · [Quick start](#quick-start) · [Known limits](#known-limits)
@@ -35,13 +35,13 @@
 
 > The free Render service sleeps when idle, so the first request after a quiet spell can take up to a minute.
 
-## Demo video
-
 <div align="center">
 
-[![Redeliver demo video](docs/branding/demo-thumbnail.png)](https://youtu.be/REPLACE_VIDEO_ID)
+[![Redeliver demo video](https://img.youtube.com/vi/ZfmdJs2Zpyk/maxresdefault.jpg)](https://youtu.be/ZfmdJs2Zpyk)
 
-*About 3 to 4 minutes: a rescue in Hinglish, safety, the console, and the write-back.*
+▶️ [Watch the demo on YouTube](https://youtu.be/ZfmdJs2Zpyk)
+
+*About 5 minutes: a rescue in Hinglish, safety, the ops console and the write-back.*
 
 </div>
 
