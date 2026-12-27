@@ -230,7 +230,7 @@ async def receive(conv_id, text):
         conv = load(conv_id)
         if conv is None:
             return None
-        log(conv_id, "customer", mask(text, conv["data"]["names"]))
+        log(conv_id, "customer", mask(text, conv["data"]["names"]) if text.strip() else "(empty message)")
         if conv["state"] == "human" and not nlu.is_stop(text):   # STOP works even after takeover
             if nlu.is_thanks_bye(text) and not nlu.asks_status(text):
                 reply = say("thanks", conv["language"])          # "ok thanks" is not a new request

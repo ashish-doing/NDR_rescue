@@ -92,6 +92,17 @@ def handle(conv, text, today, pincode_ok=lambda pin: True, hour=0) -> Turn:
         return Turn([say("stopped", lang)], ("opt_out", {}))
     if conv["state"] in ("opted_out", "human", "closed"):
         return Turn()                           # stay quiet
+    if not text.strip():                        # nothing typed or chosen: kept apart from "could not understand"
+        if conv["state"] == "resolved":
+            return Turn()
+        data["blank"] = data.get("blank", 0) + 1
+        if data["blank"] >= 2:
+            to_human(conv, "customer sent empty messages (typed or chose nothing)")
+            return Turn([say("handoff", lang)])
+        if conv["state"] == "confirming" and data.get("pending"):
+            return confirm(conv, *data["pending"])
+        return Turn([prompt_for(conv, today, hour)])
+    data.pop("blank", None)                     # empties only count when they come one after another
     if nlu.abusive(text, today):
         conv["state"] = "closed"
         return Turn([say("goodbye", lang)])

@@ -135,6 +135,9 @@ def hooks_on():
 
 @app.post("/api/eval/conversations", dependencies=[Depends(hooks_on)])
 async def eval_start(body: Start):
+    if not (body.tms_api_key.isascii() and body.tms_api_key.isprintable() and 0 < len(body.tms_api_key.strip()) <= 200
+            and 0 < len(body.awb.strip()) <= 64):
+        raise HTTPException(422, "tms_api_key or awb is not valid")      # an odd key would break the Authorization header
     conv_id, messages = await service.start(body.awb, body.tms_api_key)
     return {"conversation_id": conv_id, "messages": wrap(messages)}
 
@@ -270,9 +273,9 @@ def _sign(user, expires, sid):
 def session_parts(request: Request):
     try:
         user, expires, sid, sig = request.cookies.get("ndr_session", "").rsplit("|", 3)
-        if int(expires) > time.time() and hmac.compare_digest(sig, _sign(user, expires, sid)):
+        if int(expires) > time.time() and hmac.compare_digest(sig.encode(), _sign(user, expires, sid).encode()):
             return user, sid
-    except ValueError:
+    except (ValueError, TypeError, UnicodeError):
         pass
     return None, None
 
@@ -423,7 +426,9 @@ async def ops_action(conv_id: str, body: OpsAction, who: str = Depends(ops)):
     Goes through the same ledger, lock and idempotency key as the agent, and the customer is told in their language."""
     async with service.locks[conv_id]:
         conv = service.load(conv_id)
-        if not conv or conv["state"] == "opted_out":
+        if not conv:
+            raise HTTPException(404)
+        if conv["state"] == "opted_out":
             raise HTTPException(409, "this customer opted out; nothing can be sent")
         if body.action == "cancel_queued":
             cancelled = await service.cancel_pending(conv, f"{who} cancelled it from the console")
@@ -433,6 +438,9 @@ async def ops_action(conv_id: str, body: OpsAction, who: str = Depends(ops)):
                 raise HTTPException(409, "nothing is waiting to be sent")
             if not service.is_opted_out(conv["tenant"], conv["phone_hash"]):      # an opted-out customer is not messaged
                 service.log_bot(conv_id, service.say("handoff", conv["language"]), conv["data"]["names"])
+                conv["state"] = "human"          # they were promised a call: the chat must sit in the team's queue
+                conv["data"] = {**conv["data"], "handoff": f"{who} cancelled the waiting booking"}
+                service.save(conv)
             return {"ok": True, "cancelled": cancelled}
         if conv["state"] != "human":
             raise HTTPException(409, "take over the chat first")
@@ -488,15 +496,16 @@ async def takeover(conv_id: str, who: str = Depends(ops)):
 
 
 @app.post("/api/ops/conversations/{conv_id}/messages")
-def ops_message(conv_id: str, body: Message, who: str = Depends(ops)):
-    conv = service.load(conv_id)
-    if not conv or conv["state"] != "human":
-        raise HTTPException(409, "take over first; opted-out customers cannot be messaged")
-    service.log(conv_id, "ops", mask(body.text, conv["data"]["names"]))        # phone numbers and emails are not stored in clear
-    if not conv["data"].get("ops"):
-        conv["data"] = {**conv["data"], "ops": who}
-        service.save(conv)
-    return {"ok": True}
+async def ops_message(conv_id: str, body: Message, who: str = Depends(ops)):
+    async with service.locks[conv_id]:                 # same lock as the customer's messages, so a save cannot overwrite one
+        conv = service.load(conv_id)
+        if not conv or conv["state"] != "human":
+            raise HTTPException(409, "take over first; opted-out customers cannot be messaged")
+        service.log(conv_id, "ops", mask(body.text, conv["data"]["names"]))        # phone numbers and emails are not stored in clear
+        if not conv["data"].get("ops"):
+            conv["data"] = {**conv["data"], "ops": who}
+            service.save(conv)
+        return {"ok": True}
 
 
 class Call(BaseModel):

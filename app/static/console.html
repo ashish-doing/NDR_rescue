@@ -61,6 +61,7 @@ body.toolsshut #tools { width: 3rem; } body.toolsshut #tbody { display: none; } 
             <div id="queued" hidden><b>A booking is waiting to be sent.</b> <button type="button" id="cancelq" class="ghost">Cancel the waiting booking</button></div>
             <div id="acts" hidden>
               <span class="lbl">Serve the customer's request:</span>
+              <small id="lock" class="lbl"></small>
               <input type="date" id="adate" aria-label="Date"><select id="aslot" aria-label="Slot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening" selected>Evening</option></select>
               <button type="button" id="abook">Book re-attempt</button>
               <button type="button" id="areturn" class="ghost">Return order to origin</button>
@@ -130,6 +131,13 @@ async function tools() {
   if (t.writes.length) live.append(el("small", "Writes: " + t.writes.map(w => `${w.action} ${w.status}`).join(" · ")));
   $("live").replaceChildren(live);
   $("queued").hidden = !t.queued; $("acts").hidden = t.state !== "human";
+  // one booking per shipment: once a slot or a return is in the TMS, the desk cannot change it from here
+  const sent = n => t.writes.find(w => w.action === n && (w.status === "done" || w.status === "pending"));
+  const slot = sent("reattempt"), back = sent("rto");
+  for (const id of ["adate", "aslot", "abook"]) $(id).disabled = !!(slot || back);
+  $("areturn").disabled = !!back;
+  $("lock").textContent = back ? "A return is already requested. Nothing more can be sent from here."
+    : slot ? `A re-attempt is already booked (${slot.payload.date}, ${slot.payload.slot}). To change the slot, change it in the TMS.` : "";
 }
 // hide the numbers row so the chat gets the room; the choice is remembered
 const flip = (cls, btn, on, off) => { const hid = document.body.classList.toggle(cls); btn.textContent = hid ? on : off; btn.setAttribute("aria-pressed", hid); return hid; };
@@ -141,15 +149,17 @@ function toolsShut(shut) { document.body.classList.toggle("toolsshut", shut); $(
 $("ttog").onclick = () => { const shut = !document.body.classList.contains("toolsshut"); toolsShut(shut); try { localStorage.setItem("toolsShut", shut ? "1" : "0"); } catch (e) {} };
 try { const saved = localStorage.getItem("toolsShut"); toolsShut(saved === null ? innerWidth < 830 : saved === "1"); } catch (e) { toolsShut(false); }
 try { if (localStorage.getItem("nostats") === "1") flip("nostats", $("nums"), "Show numbers", "Hide numbers"); } catch (e) {}
-$("cancelq").onclick = async () => { if (await post(`conversations/${current}/actions`, {action: "cancel_queued"})) { toast("Waiting booking cancelled"); tools(); load(); } };
-$("abook").onclick = async () => {
+let busy = false;      // one click at a time, so a double click cannot send the customer two messages
+const once = fn => async () => { if (busy) return; busy = true; try { await fn(); } finally { busy = false; } };
+$("cancelq").onclick = once(async () => { if (await post(`conversations/${current}/actions`, {action: "cancel_queued"})) { toast("Waiting booking cancelled, chat sent to the team queue"); tools(); load(); } });
+$("abook").onclick = once(async () => {
   if (!$("adate").value) return toast("Pick a date first");
   if (await post(`conversations/${current}/actions`, {action: "reattempt", date: $("adate").value, slot: $("aslot").value})) { toast("Re-attempt booked, customer told"); tools(); load(); }
-};
-$("areturn").onclick = async () => {
+});
+$("areturn").onclick = once(async () => {
   if (!confirm("Return this order to origin? This cannot be undone.")) return;
   if (await post(`conversations/${current}/actions`, {action: "rto"})) { toast("Return requested, customer told"); tools(); load(); }
-};
+});
 let stick = true;      // jump to the newest message when a chat is opened
 async function load() {
   if (!current) return;

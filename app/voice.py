@@ -37,7 +37,7 @@ async def voice(conv_id: str, request: Request):
     params = {k: v[0] for k, v in parse_qs((await request.body()).decode()).items()}
     if config.TWILIO_AUTH_TOKEN:                    # only Twilio may call this
         url = config.PUBLIC_URL.rstrip("/") + request.url.path
-        if not hmac.compare_digest(request.headers.get("x-twilio-signature", ""), signature(url, params)):
+        if not hmac.compare_digest(request.headers.get("x-twilio-signature", "").encode(), signature(url, params).encode()):
             raise HTTPException(403)
     conv = service.load(conv_id)
     if not conv:

@@ -188,7 +188,8 @@ def day_offset(t, today):
                       r"(din|days?|दिन)\s*(baad|bad|later|बाद)", t, re.I) or \
         re.search(r"\b(?:in|after)\s+(\d|one|two|three)\s+(days?)\b", t, re.I)
     if count:
-        return NUMBERS[count.group(1).lower()]
+        word = count.group(1).lower()
+        return NUMBERS[word] if word in NUMBERS else int(word)        # "in 8 days" is 8: the agent says that is too far
     if len(t) < 40 and not re.search(r"\d{6}", t):          # not an address: it has no pincode and is short
         found = re.search(r"(?<!\d)(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?!\d)", t)
         if found:

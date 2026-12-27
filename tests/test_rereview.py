@@ -445,3 +445,62 @@ def test_where_is_my_order_spellings(text):
 
 def test_kaha_meaning_said_is_not_a_status_question():
     assert not nlu.asks_status("maine kaha tha kal bhej do")
+
+
+def test_odd_tms_key_is_a_clean_error_not_a_500():
+    web, _ = _ops_web()
+    with web:
+        for key in ["कुंजी-ключ", "key\nwith newline", "x" * 500, "   "]:
+            r = web.post("/api/eval/conversations", json={"awb": "AW-1", "tms_api_key": key})
+            assert r.status_code == 422, (key, r.status_code)
+
+
+def test_blank_messages_are_kept_apart_from_misunderstood_ones():
+    fake, key = spy("blank1")
+
+    async def go():
+        c, _ = await service.start("AW-blank1", key)
+        first = await service.receive(c, "   ")
+        mid = service.load(c)
+        await service.receive(c, "tomorrow")            # a real message in between resets the count
+        await service.receive(c, "")
+        still = service.load(c)["state"]
+        await service.receive(c, "")
+        return c, first, mid, still
+    c, first, mid, still = asyncio.run(go())
+    assert first and mid["state"] == "open" and mid["data"].get("misses", 0) == 0
+    assert still != "human"
+    conv = service.load(c)
+    assert conv["state"] == "human" and "empty messages" in conv["data"]["handoff"]
+
+
+@pytest.mark.parametrize("text", ["in 8 days", "8 din baad", "after 9 days", "in 0 days"])
+def test_far_day_counts_do_not_crash(text):
+    from datetime import date
+    assert nlu.day_offset(text, date(2026, 12, 28)) is not None
+
+
+def test_garbage_session_cookie_is_401_not_500():
+    web, _ = _ops_web()
+    with web:
+        web.cookies.clear()
+        r = web.get("/api/ops/conversations", headers={"Cookie": "ndr_session=é|99999999999|2|é".encode("latin-1")})
+        assert r.status_code in (401, 303, 307, 403)
+
+
+def test_cancel_waiting_booking_puts_the_chat_in_the_team_queue():
+    fake, key, c = queued_booking("opsq")
+    web, auth = _ops_web()
+    with web:
+        assert web.post(f"/api/ops/conversations/{c}/actions", json={"action": "cancel_queued"}, auth=auth).status_code == 200
+    conv = service.load(c)
+    assert conv["state"] == "human" and "cancelled the waiting booking" in conv["data"]["handoff"]
+
+
+def test_eight_days_away_gets_a_reply_not_a_crash():
+    fake, key = spy("far8")
+
+    async def go():
+        c, _ = await service.start("AW-far8", key)
+        return await service.receive(c, "in 8 days")
+    assert asyncio.run(go())
