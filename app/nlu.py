@@ -353,9 +353,9 @@ def wants_repeat(t):
 
 
 def asks_status(t):
-    return has(t, r"\bkab\b.*(aa|ayeg|aayeg|milega|tak|pahunch)|when (will|is|does|can)|\bstatus\b|where is my|\bkahan\b|\bkidhar\b|"
+    return has(t, r"\bkab\b.*(aa|ayeg|aayeg|milega|tak|pahunch)|when (will|is|does|can)|\bstatus\b|where is my|\bkahan\b|\bkaha (hai|h|pe|par)\b|\bkidhar\b|"
                   r"\b(order|delivery|parcel|saman)\b.*\b(picked|pickup|dispatch\w*|shipped|out for delivery|hua|hui|hogaya|ho gaya|aaya|pahuncha)\b|"
-                  r"कब (आ|तक|मिल|पहुँच)|ऑर्डर.*(हुआ|हुई|कहाँ|स्टेटस|पिक)|स्टेटस|कहाँ|எப்போது|நிலை|எங்கே|ఎప్పుడు|స్థితి|స్టేటస్|ఎక్కడ")
+                  r"कब (आ|तक|मिल|पहुँच)|ऑर्डर.*(हुआ|हुई|कहाँ|कहां|स्टेटस|पिक)|स्टेटस|कहाँ|कहां|எப்போது|நிலை|எங்கே|ఎప్పుడు|స్థితి|స్టేటస్|ఎక్కడ")
 
 
 def is_thanks_bye(t):

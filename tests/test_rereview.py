@@ -436,3 +436,12 @@ def test_window_never_ends_or_starts_on_sunday():
         for hour in (0, 23):
             w = agent.window(d, hour)
             assert date.fromisoformat(w["first"]).weekday() != 6 and date.fromisoformat(w["last"]).weekday() != 6
+
+
+@pytest.mark.parametrize("text", ["मेरा ऑर्डर कहां पर है", "मेरा ऑर्डर कहाँ है", "कहां है मेरा ऑर्डर", "mera order kaha h", "mera order kaha hai", "order kaha pe hai", "mera order kahan hai"])
+def test_where_is_my_order_spellings(text):
+    assert nlu.asks_status(text), text
+
+
+def test_kaha_meaning_said_is_not_a_status_question():
+    assert not nlu.asks_status("maine kaha tha kal bhej do")
