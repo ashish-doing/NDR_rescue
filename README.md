@@ -35,7 +35,9 @@
 
 > The free Render service sleeps when idle, so the first request after a quiet spell can take up to a minute.
 
-<div align="center">
+---
+
+## Live Demo
 
 [![Redeliver demo video](https://img.youtube.com/vi/ZfmdJs2Zpyk/maxresdefault.jpg)](https://youtu.be/ZfmdJs2Zpyk)
 
@@ -43,7 +45,7 @@
 
 *About 5 minutes: a rescue in Hinglish, safety, the ops console and the write-back.*
 
-</div>
+---
 
 ## Screenshots
 
