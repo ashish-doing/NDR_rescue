@@ -1,4 +1,4 @@
-# Redeliver (NDR Rescue for Dellivery): Architecture
+# Redeliver (NDR Rescue): Architecture
 
 > How a failed delivery becomes a confirmed re-attempt, a fixed address or a return, with one write to the TMS.
 > Back to the [README](./README.md)
@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart LR
-    TMS[("Dellivery TMS<br/>sandbox API")]
+    TMS[("TMS<br/>sandbox API")]
     subgraph App["FastAPI app (one Render service)"]
         API["main.py<br/>eval hooks · chat · console API"]
         SVC["service.py<br/>conversations · ledger · retries"]

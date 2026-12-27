@@ -1,4 +1,4 @@
-"""Client for the Dellivery TMS. Every call to the TMS goes through here."""
+"""Client for the delivery TMS. Every call to the TMS goes through here."""
 import asyncio
 import hashlib
 import random

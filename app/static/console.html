@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Console</title><link rel="stylesheet" href="/ui.css">
 <style>
-body.nostats #stats { display: none; } body.nostats #list, body.nostats #detail { height: min(82vh, 52rem); } #tools { overflow: hidden; max-height: 16rem; transition: max-height .25s ease, padding .25s ease; } body.notools #tools { max-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; }
+body.nostats #stats { display: none; } body.nostats #list, body.nostats #detail { height: min(82vh, 52rem); } 
 #stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
 .stat { padding: 0.8rem 1rem; } .stat b { display: block; font-size: 1.6rem; line-height: 1.2; } .stat span { color: var(--mute); font-size: 0.85rem; }
 #bar { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; } #bar input { flex: 1 1 10rem; } #bar select { flex: 1 1 8rem; max-width: 12rem; } #bar button { flex: 1 1 100%; } @media (min-width: 40rem) { #bar button { flex: 0 0 auto; } #bar select { flex: 0 1 11rem; } }
@@ -16,7 +16,7 @@ body.nostats #stats { display: none; } body.nostats #list, body.nostats #detail 
 #tools { padding: 0.6rem 1rem; border-bottom: 1px solid var(--line); font-size: 0.85rem; display: grid; gap: 0.5rem; background: var(--soft); }
 #tools button, #tools input, #tools select { padding: 0.3rem 0.6rem; font-size: 0.85rem; } #tools .lbl { color: var(--mute); margin-right: 0.3rem; }
 #acts { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; } #queued { color: var(--warn); } #live small { color: var(--mute); display: block; }
-#log { flex: 1; overflow: auto; padding: 1rem; } #log .none { text-align: center; color: var(--mute); margin-top: 3rem; }
+#scroll { flex: 1; min-height: 0; overflow: auto; } #log { padding: 1rem; min-height: 8rem; } #log .none { text-align: center; color: var(--mute); margin-top: 3rem; }
 .m { max-width: min(85%, 32rem); margin: 0.4rem 0; padding: 0.5rem 0.8rem; border-radius: 0.9rem; background: var(--them); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
 .m.customer { margin-left: auto; background: var(--me); border-color: transparent; } .m.ops { background: var(--ops); border-color: transparent; }
 .m small { display: block; color: var(--mute); font-size: 0.72rem; margin-top: 0.15rem; }
@@ -44,7 +44,8 @@ body.nostats #stats { display: none; } body.nostats #list, body.nostats #detail 
     <section id="list" class="card"><div id="rows"></div></section>
     <section id="detail" class="card">
       <div id="head"><button id="back" class="ghost">Back</button><b id="title">Select a shipment</b><span id="chip"></span>
-        <span class="sp"><button id="ttog" class="ghost" type="button" hidden>Hide order tools</button><button id="open" class="ghost" hidden>Open customer chat</button><button id="call" class="ghost" hidden>Call</button><button id="take" hidden>Take over</button></span></div>
+        <span class="sp"><button id="ttog" class="ghost" type="button" hidden>Order tools ↑</button><button id="open" class="ghost" hidden>Open customer chat</button><button id="call" class="ghost" hidden>Call</button><button id="take" hidden>Take over</button></span></div>
+      <div id="scroll">
       <div id="tools" hidden>
         <div id="live"></div>
         <div id="queued" hidden><b>A booking is waiting to be sent.</b> <button type="button" id="cancelq" class="ghost">Cancel the waiting booking</button></div>
@@ -56,6 +57,7 @@ body.nostats #stats { display: none; } body.nostats #list, body.nostats #detail 
         </div>
       </div>
       <div id="log"><p class="none">Pick a shipment on the left to see the chat.</p></div>
+      </div>
       <form id="compose"><input id="msg" placeholder="Reply as ops" aria-label="Reply as ops" autocomplete="off" disabled><button id="send" disabled>Send</button></form>
     </section>
   </div>
@@ -107,11 +109,12 @@ function select(c) {
   $("title").textContent = c.awb; $("chip").className = "chip " + c.state; $("chip").textContent = nice(c.state);
   $("open").hidden = false; $("take").hidden = false; $("call").hidden = !canCall; $("open").onclick = () => window.open("/chat/" + c.id, "_blank");
   const human = c.state === "human"; $("msg").disabled = $("send").disabled = !human; $("take").hidden = human;
-  $("msg").placeholder = human ? "Reply as ops" : "Take over to reply"; load(); refresh(); tools();
+  $("msg").placeholder = human ? "Reply as ops" : "Take over to reply"; stick = true; load(); refresh(); tools();
 }
 async function tools() {
   if (!current) return;
   const t = await api(`conversations/${current}/shipment`); if (!t) return;
+  const sc = $("scroll"), low = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;   // keep the newest message in view when the tools change height
   $("tools").hidden = false; $("ttog").hidden = false;
   const live = el("div"), l = t.live;
   live.append(el("b", l ? `TMS now: ${nice(l.status)} · ${l.payment_mode || "?"}${l.next_attempt ? " · next attempt " + (l.next_attempt.date || l.next_attempt) : ""}` : "TMS could not be reached right now"));
@@ -119,15 +122,15 @@ async function tools() {
   if (t.writes.length) live.append(el("small", "Writes: " + t.writes.map(w => `${w.action} ${w.status}`).join(" · ")));
   $("live").replaceChildren(live);
   $("queued").hidden = !t.queued; $("acts").hidden = t.state !== "human";
+  if (low) sc.scrollTop = sc.scrollHeight;
 }
-// hide the numbers row and the order tools so the chat gets the room; the choice is remembered
+// hide the numbers row so the chat gets the room; the choice is remembered
 const flip = (cls, btn, on, off) => { const hid = document.body.classList.toggle(cls); btn.textContent = hid ? on : off; btn.setAttribute("aria-pressed", hid); return hid; };
 $("fresh").onclick = () => { try { cleared() ? localStorage.removeItem("clearedAt") : localStorage.setItem("clearedAt", String(Date.now())); } catch (e) {} freshLabel(); refresh(); };
 freshLabel();
 $("nums").onclick = () => { try { localStorage.setItem("nostats", flip("nostats", $("nums"), "Show numbers", "Hide numbers") ? "1" : "0"); } catch (e) {} };
-$("ttog").onclick = () => { try { localStorage.setItem("notools", flip("notools", $("ttog"), "Show order tools", "Hide order tools") ? "1" : "0"); } catch (e) {} };
-try { if (localStorage.getItem("nostats") === "1") flip("nostats", $("nums"), "Show numbers", "Hide numbers");
-      if (localStorage.getItem("notools") === "1") flip("notools", $("ttog"), "Show order tools", "Hide order tools"); } catch (e) {}
+$("ttog").onclick = () => $("scroll").scrollTo({top: 0, behavior: "smooth"});   // the order tools sit at the top of the chat and scroll away with it
+try { if (localStorage.getItem("nostats") === "1") flip("nostats", $("nums"), "Show numbers", "Hide numbers"); } catch (e) {}
 $("cancelq").onclick = async () => { if (await post(`conversations/${current}/actions`, {action: "cancel_queued"})) { toast("Waiting booking cancelled"); tools(); load(); } };
 $("abook").onclick = async () => {
   if (!$("adate").value) return toast("Pick a date first");
@@ -137,23 +140,16 @@ $("areturn").onclick = async () => {
   if (!confirm("Return this order to origin? This cannot be undone.")) return;
   if (await post(`conversations/${current}/actions`, {action: "rto"})) { toast("Return requested, customer told"); tools(); load(); }
 };
-let auto = false, lastTop = 0, until = 0;      // auto: the page moved the chat itself, not the person
-$("log").addEventListener("scroll", () => {
-  const top = $("log").scrollTop, moved = top - lastTop; lastTop = top;
-  if (auto) { auto = false; return; }
-  if (Date.now() < until || Math.abs(moved) < 40 || $("ttog").hidden) return;
-  const hide = moved > 0;                          // reading down tucks the order tools away, scrolling up brings them back
-  if (document.body.classList.contains("notools") !== hide) { until = Date.now() + 500; document.body.classList.toggle("notools", hide); $("ttog").textContent = hide ? "Show order tools" : "Hide order tools"; }
-}, {passive: true});
+let stick = true;      // jump to the newest message when a chat is opened
 async function load() {
   if (!current) return;
   const list = await api("conversations/" + current); if (!list) return;
-  const box = $("log"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-  box.replaceChildren(...list.map(e => {
+  const box = $("scroll"), atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  $("log").replaceChildren(...list.map(e => {
     if (e.kind === "system" || e.kind === "write" || e.kind === "llm") return el("div", `${e.text} · ${clock(e.at)}`, "sys");
     const m = el("div", e.text, "m " + e.kind); m.append(el("small", `${e.kind === "bot" ? "Agent" : e.kind === "ops" ? "Ops" : "Customer"} · ${clock(e.at)}`)); return m;
   }));
-  if (atBottom) { auto = true; box.scrollTop = box.scrollHeight; setTimeout(() => { auto = false; }, 150); }
+  if (atBottom || stick) { box.scrollTop = box.scrollHeight; stick = false; }
 }
 $("take").onclick = async () => {
   if (!current || !await post(`conversations/${current}/takeover`)) return;
