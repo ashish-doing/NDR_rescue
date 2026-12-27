@@ -231,7 +231,7 @@ Edit `app/brands.json`. Anything not listed gets the defaults.
 ```bash
 python -m pytest                                   # 283 tests, offline
 python scripts/eval.py path/to/sample_conversations.jsonl
-python scripts/phrase_report.py                    # rewrites docs/phrases.md (131 sentences)
+python scripts/phrase_report.py                    # rewrites docs/phrases.md (134 sentences)
 python scripts/try.py                              # type your own sentences, no network needed
 python scripts/live_check.py                       # 13 scenarios against the deployed app + sandbox
 ```
@@ -258,7 +258,7 @@ NDR_rescue/
 │   ├── db.py  security.py  config.py
 │   └── static/          chat, console, report, login, landing (HTML) and ui.css
 ├── tests/               283 tests, plus a fake TMS that fails on purpose
-├── scripts/             eval.py, live_check.py, phrase_report.py, try.py, probe.py
+├── scripts/             eval.py, live_check.py, demo_seed.py, phrase_report.py, try.py, probe.py
 ├── docs/
 │   ├── discovery.md     the M1 note
 │   ├── phrases.md       131 tested sentences in 5 languages
